@@ -58,6 +58,7 @@ export default function App() {
   const [chatUsage, setChatUsage] = useState({ input: 0, output: 0 })
   const [agentCtx, setAgentCtx] = useState(0)
   const [chatCtx, setChatCtx] = useState(0)
+  const [servedModel, setServedModel] = useState(null) // model id the server last reported
   const [compatModels, setCompatModels] = useState([])
   const [showSettings, setShowSettings] = useState(false)
   const [insert, setInsert] = useState(null)
@@ -160,6 +161,9 @@ export default function App() {
           setItems((its) => its.map((it) => it.callId === ev.callId
             ? { ...it, status: ev.ok ? 'done' : 'error', output: ev.output } : it))
           break
+        case 'model_info':
+          setServedModel(ev.model)
+          break
         case 'permission_request':
           setPermission(ev)
           break
@@ -201,6 +205,7 @@ export default function App() {
     setChatUsage(s.chatUsage || { input: 0, output: 0 })
     setAgentCtx(s.lastContext?.agent || 0)
     setChatCtx(s.lastContext?.chat || 0)
+    setServedModel(null)
     setTab('agent')
     setStreamText('')
     streamBuf.current = ''
@@ -297,7 +302,7 @@ export default function App() {
                 items={items} chatItems={chatItems}
                 streamText={streamText} turnMode={turnMode}
                 running={running} usage={usage} chatUsage={chatUsage}
-                agentCtx={agentCtx} chatCtx={chatCtx}
+                agentCtx={agentCtx} chatCtx={chatCtx} servedModel={servedModel}
                 onChangeFolder={changeFolder}
               />
               <Composer

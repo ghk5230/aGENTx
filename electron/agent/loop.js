@@ -58,6 +58,8 @@ export async function runTurn(ctx) {
           emit({ type: 'text_delta', text: ev.text })
         } else if (ev.type === 'tool_calls') {
           toolCalls = ev.calls.filter((c) => c.name)
+        } else if (ev.type === 'meta') {
+          emit({ type: 'model_info', model: ev.model })
         } else if (ev.type === 'usage') {
           session.usage.input += ev.input
           session.usage.output += ev.output

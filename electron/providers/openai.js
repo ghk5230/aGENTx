@@ -64,6 +64,7 @@ export async function* chat({ messages, tools, model, system, config, signal }) 
 
   const pending = new Map() // tool call index -> { id, name, argsText }
   let usage = null
+  let served = null
   for await (const line of streamLines(res)) {
     if (!line.startsWith('data:')) continue
     const payload = line.slice(5).trim()
@@ -71,6 +72,10 @@ export async function* chat({ messages, tools, model, system, config, signal }) 
     let data
     try { data = JSON.parse(payload) } catch { continue }
     if (data.error) throw new Error(data.error.message || JSON.stringify(data.error))
+    if (data.model && !served) {
+      served = data.model
+      yield { type: 'meta', model: served } // which model the server ACTUALLY used
+    }
     if (data.usage) usage = { input: data.usage.prompt_tokens || 0, output: data.usage.completion_tokens || 0 }
     const delta = data.choices?.[0]?.delta
     if (!delta) continue

@@ -113,9 +113,16 @@ function ContextMeter({ used, window: win, live }) {
   )
 }
 
+// Loose match: servers sometimes echo the id with different casing or suffixes.
+const modelsMatch = (a, b) => {
+  if (!a || !b) return true
+  const x = a.toLowerCase(), y = b.toLowerCase()
+  return x === y || x.includes(y) || y.includes(x)
+}
+
 export default function Chat({
   session, settings, tab, onTab, items, chatItems, streamText, turnMode,
-  running, usage, chatUsage, agentCtx, chatCtx, onChangeFolder,
+  running, usage, chatUsage, agentCtx, chatCtx, servedModel, onChangeFolder,
 }) {
   const scrollRef = useRef(null)
   const stickToBottom = useRef(true)
@@ -153,9 +160,19 @@ export default function Chat({
         </div>
         <div className="chat-header-right">
           <span
-            className="model-badge"
-            title={`Provider: ${session.provider}${session.model ? `\nModel: ${session.model}` : ''}`}
+            className={`model-badge ${servedModel && !modelsMatch(servedModel, session.model) ? 'mismatch' : ''}`}
+            title={
+              `Provider: ${session.provider}` +
+              (session.model ? `\nRequested model: ${session.model}` : '') +
+              (servedModel
+                ? `\nServer reports it used: ${servedModel}` +
+                  (modelsMatch(servedModel, session.model)
+                    ? '\n✓ Verified — the response metadata confirms this model served your request.'
+                    : '\n⚠ MISMATCH — the server used a different model than requested!')
+                : '\n(no response yet this app run — send a message to verify)')
+            }
           >
+            {servedModel && (modelsMatch(servedModel, session.model) ? '✓ ' : '⚠ ')}
             {session.model || 'no model'}
           </span>
           <ContextMeter used={ctxUsed} window={ctxWindow} live={running && turnMode === tab} />

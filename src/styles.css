@@ -172,6 +172,7 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: var(-
   cursor: default;
 }
 .model-badge:hover { border-color: rgba(108, 123, 255, 0.45); color: var(--text); }
+.model-badge.mismatch { color: var(--yellow); border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.08); }
 
 /* context window meter (Claude Code style) */
 .ctx-badge {

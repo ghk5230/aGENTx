@@ -58,6 +58,7 @@ export async function* chat({ messages, tools, model, system, config, signal }) 
     switch (ev.type) {
       case 'message_start':
         usage.input += ev.message?.usage?.input_tokens || 0
+        if (ev.message?.model) yield { type: 'meta', model: ev.message.model }
         break
       case 'content_block_start': {
         const b = ev.content_block
