@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('agentx', {
 
   listOllamaModels: () => ipcRenderer.invoke('ollama:models'),
   pullOllamaModel: (name) => ipcRenderer.invoke('ollama:pull', name),
+  getOllamaModelsPath: () => ipcRenderer.invoke('ollama:modelsPath'),
+  listCompatModels: () => ipcRenderer.invoke('compat:models'),
 
   listDir: (dirPath) => ipcRenderer.invoke('fs:listDir', dirPath),
   pickFolder: () => ipcRenderer.invoke('dialog:pickFolder'),

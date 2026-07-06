@@ -164,6 +164,35 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: var(-
   padding: 3px 9px; border-radius: 20px; white-space: nowrap;
 }
 
+.model-badge {
+  font-size: 11.5px; font-family: var(--mono); color: var(--accent);
+  background: rgba(108, 123, 255, 0.08); border: 1px solid rgba(108, 123, 255, 0.25);
+  padding: 3px 10px; border-radius: 20px; white-space: nowrap;
+  max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+  cursor: default;
+}
+.model-badge:hover { border-color: rgba(108, 123, 255, 0.45); color: var(--text); }
+
+/* context window meter (Claude Code style) */
+.ctx-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 11.5px; font-family: var(--mono); color: var(--muted);
+  background: var(--bg-3); border: 1px solid var(--border);
+  padding: 3px 9px; border-radius: 20px; white-space: nowrap;
+  cursor: default;
+}
+.ctx-bar {
+  width: 44px; height: 5px; border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08); overflow: hidden; flex-shrink: 0;
+}
+.ctx-bar span { display: block; height: 100%; background: var(--grad); border-radius: 3px; transition: width 0.25s; }
+.ctx-badge.warm .ctx-bar span { background: var(--yellow); }
+.ctx-badge.warm { border-color: rgba(251, 191, 36, 0.35); }
+.ctx-badge.hot .ctx-bar span { background: var(--red); }
+.ctx-badge.hot { border-color: rgba(248, 113, 113, 0.4); color: var(--red); }
+.ctx-badge.live .ctx-bar span { animation: ctxpulse 1.2s ease-in-out infinite; }
+@keyframes ctxpulse { 50% { opacity: 0.65; } }
+
 .cwd-chip {
   display: flex; align-items: center; gap: 6px;
   font-size: 12px; color: var(--muted);
@@ -430,6 +459,10 @@ select.pill { appearance: none; cursor: pointer; }
 .mm-size { font-size: 10.5px; color: var(--faint); flex-shrink: 0; }
 .mm-check { color: var(--green); flex-shrink: 0; }
 .model-menu-empty { padding: 10px; font-size: 12px; color: var(--faint); line-height: 1.5; }
+.model-menu-section {
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase;
+  color: var(--faint); padding: 6px 9px 2px;
+}
 .model-menu-refresh { font-size: 11.5px; color: var(--faint); padding: 4px 8px; border-radius: 6px; align-self: flex-start; }
 .model-menu-refresh:hover { color: var(--text); background: var(--bg-hover); }
 
@@ -568,6 +601,22 @@ select.pill { appearance: none; cursor: pointer; }
 }
 .pull-note { font-size: 12px; color: var(--muted); line-height: 1.55; }
 .pull-note code { font-family: var(--mono); color: var(--text); background: var(--bg-3); padding: 1px 5px; border-radius: 4px; }
+.pull-confirm {
+  background: rgba(108, 123, 255, 0.07);
+  border: 1px solid rgba(108, 123, 255, 0.3);
+  border-radius: 10px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 7px;
+  animation: rise 0.15s ease-out;
+}
+.pull-confirm-q { font-size: 13.5px; }
+.pull-confirm-path { font-size: 12px; color: var(--muted); word-break: break-all; }
+.pull-confirm-path code, .pull-confirm-note code {
+  font-family: var(--mono); color: var(--text);
+  background: var(--bg-3); padding: 1px 6px; border-radius: 4px;
+}
+.pull-confirm-note { font-size: 11.5px; color: var(--faint); }
+.pull-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
 .pull-progress { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
 .bar { height: 6px; background: var(--bg-3); border-radius: 4px; overflow: hidden; }
 .bar div { height: 100%; background: var(--grad); border-radius: 4px; transition: width 0.2s; }

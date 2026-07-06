@@ -80,7 +80,9 @@ When the app opens, click **⚙ Settings** at the bottom-left.
 **Easiest path — local & free:**
 
 1. In the **Ollama** section, find the **Pull** box.
-2. Type a model name and click **Pull**. It downloads with a progress bar (one time).
+2. Type a model name and click **Pull**. A confirmation box first shows you exactly
+   where on your disk the model will be stored and asks yes/no (they're several GB!),
+   then it downloads with a progress bar (one time).
    Good first choices:
 
    | Your PC | Model to type | Download |
@@ -122,6 +124,11 @@ When the app opens, click **⚙ Settings** at the bottom-left.
    - A **popup** appears before it creates the file — showing the exact content in green.
      Click **Allow once**.
 5. That's it. You just used an AI agent.
+
+**The two meters at the top right:** the **context meter** (bar + percentage) shows how
+full the model's "working memory" is right now — when it creeps toward red, the model is
+close to forgetting the start of the conversation, so consider a fresh session. The
+**token counter** next to it is the running total you've used in this tab.
 
 **Everyday examples of what to ask:**
 

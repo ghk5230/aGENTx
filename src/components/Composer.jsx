@@ -6,7 +6,32 @@ const MAX_TOTAL_ATTACH_TEXT = 5 * 1024 * 1024 // 5 MB extracted text per message
 
 const fmtSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`)
 
-function ModelMenu({ session, models, onPick, onClose, onRefresh }) {
+// Curated model suggestions per provider context. Never a locked dropdown — free-text always available.
+const ANTHROPIC_MODELS = [
+  'claude-sonnet-5',
+  'claude-opus-4-8',
+  'claude-haiku-4-5-20251001',
+]
+
+// OpenAI-compatible suggestions keyed by baseUrl substring for context-awareness.
+const OPENAI_COMPAT_PRESETS = [
+  { match: 'openrouter.ai',           models: ['deepseek/deepseek-chat-v3', 'google/gemini-2.5-pro-preview', 'anthropic/claude-sonnet-4', 'meta-llama/llama-4-maverick', 'qwen/qwen3-235b-a22b'] },
+  { match: 'integrate.api.nvidia.com', models: ['nvidia/llama-3.3-nemotron-super-49b-v1.5', 'nvidia/llama-3.1-nemotron-ultra-253b-v1', 'deepseek/deepseek-r1', 'meta/llama-3.3-70b-instruct'] },
+  { match: 'api.groq.com',            models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'gemma2-9b-it', 'mixtral-8x7b-32768'] },
+  { match: 'api.openai.com',          models: ['gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano', 'o4-mini', 'gpt-4o'] },
+  { match: 'localhost',               models: [] }, // LM Studio — model names vary, free-text is best
+]
+
+function getModelSuggestions(provider, baseUrl) {
+  if (provider === 'anthropic') return ANTHROPIC_MODELS
+  if (provider === 'openai-compat' && baseUrl) {
+    const preset = OPENAI_COMPAT_PRESETS.find((p) => baseUrl.includes(p.match))
+    return preset?.models || []
+  }
+  return []
+}
+
+function ModelMenu({ session, settings, models, compatModels, onPick, onClose, onRefresh, onRefreshCompat }) {
   const [filter, setFilter] = useState('')
   const boxRef = useRef(null)
 
@@ -22,9 +47,32 @@ function ModelMenu({ session, models, onPick, onClose, onRefresh }) {
   }, [onClose])
 
   const isOllama = session.provider === 'ollama'
-  const list = isOllama
-    ? models.filter((m) => m.name.toLowerCase().includes(filter.toLowerCase()))
-    : []
+  const isCompat = session.provider === 'openai-compat'
+  const lf = filter.toLowerCase()
+
+  // Build the list: Ollama = installed models; OpenAI-compatible = LIVE list from
+  // the provider's /models endpoint (curated fallback if that failed); Anthropic =
+  // curated. The session's current model and the settings default are always shown.
+  let base
+  let sectionLabel = null
+  if (isOllama) {
+    base = models
+  } else if (isCompat) {
+    if (compatModels?.length) {
+      base = compatModels
+      sectionLabel = `${compatModels.length} models from your provider`
+    } else {
+      base = getModelSuggestions(session.provider, settings?.openaiCompat?.baseUrl || '').map((name) => ({ name }))
+      sectionLabel = 'Suggested models'
+    }
+  } else {
+    base = getModelSuggestions(session.provider, '').map((name) => ({ name }))
+    sectionLabel = 'Suggested models'
+  }
+  const pinned = [session.model, isCompat ? settings?.openaiCompat?.model : session.provider === 'anthropic' ? settings?.anthropic?.model : null]
+    .filter((n, i, arr) => n && arr.indexOf(n) === i && !base.some((m) => m.name === n))
+    .map((name) => ({ name }))
+  const list = [...pinned, ...base].filter((m) => m.name.toLowerCase().includes(lf)).slice(0, 200)
   const custom = filter.trim()
 
   return (
@@ -32,12 +80,15 @@ function ModelMenu({ session, models, onPick, onClose, onRefresh }) {
       <input
         autoFocus
         className="model-menu-input"
-        placeholder={isOllama ? 'Filter, or type any model name…' : 'Type a model id, e.g. nvidia/llama-3.3-nemotron-super-49b-v1.5'}
+        placeholder={isOllama ? 'Filter, or type any model name…' : 'Filter models, or type any model id…'}
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && custom) onPick(custom) }}
       />
       <div className="model-menu-list">
+        {sectionLabel && list.length > 0 && !filter && (
+          <div className="model-menu-section">{sectionLabel}</div>
+        )}
         {list.map((m) => (
           <button
             key={m.name}
@@ -52,22 +103,28 @@ function ModelMenu({ session, models, onPick, onClose, onRefresh }) {
         {isOllama && !list.length && !custom && (
           <div className="model-menu-empty">No installed Ollama models found — pull one in Settings, or type a name above.</div>
         )}
+        {!isOllama && !list.length && !custom && (
+          <div className="model-menu-empty">Type a model id above — you can use any model your provider supports.</div>
+        )}
         {custom && custom !== session.model && (
           <button className="model-menu-item" onClick={() => onPick(custom)}>
-            <span className="mm-name">Use “{custom}”</span>
+            <span className="mm-name">Use "{custom}"</span>
           </button>
         )}
       </div>
       {isOllama && (
         <button className="model-menu-refresh" onClick={onRefresh}>↻ Refresh installed models</button>
       )}
+      {isCompat && (
+        <button className="model-menu-refresh" onClick={onRefreshCompat}>↻ Refresh from provider</button>
+      )}
     </div>
   )
 }
 
 export default function Composer({
-  session, settings, ollamaModels, mode = 'agent', running,
-  onSend, onStop, onUpdateSession, onRefreshModels, insert,
+  session, settings, ollamaModels, compatModels, mode = 'agent', running,
+  onSend, onStop, onUpdateSession, onRefreshModels, onRefreshCompat, insert,
 }) {
   const [text, setText] = useState('')
   const [team, setTeam] = useState(false)
@@ -200,7 +257,7 @@ export default function Composer({
           <div className="model-wrap">
             <button
               className={`pill model-btn ${modelMenu ? 'open' : ''}`}
-              title="Choose model — pick an installed one or type any name"
+              title={session.model ? `Model: ${session.model}` : 'Choose model — pick a suggested one or type any name'}
               onClick={() => setModelMenu(!modelMenu)}
             >
               <span className="model-btn-label">{session.model || 'choose model…'}</span>
@@ -209,10 +266,13 @@ export default function Composer({
             {modelMenu && (
               <ModelMenu
                 session={session}
+                settings={settings}
                 models={ollamaModels}
+                compatModels={compatModels}
                 onPick={(m) => { onUpdateSession({ model: m }); setModelMenu(false) }}
                 onClose={() => setModelMenu(false)}
                 onRefresh={onRefreshModels}
+                onRefreshCompat={onRefreshCompat}
               />
             )}
           </div>

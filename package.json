@@ -1,7 +1,7 @@
 {
   "name": "agentx",
   "productName": "aGENTx",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Desktop coding agent with local (Ollama) and cloud LLM support",
   "type": "module",
   "main": "electron/main.js",

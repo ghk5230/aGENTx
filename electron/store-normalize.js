@@ -77,6 +77,7 @@ export function normalizeSession(raw) {
     chatMessages: Array.isArray(raw.chatMessages) ? raw.chatMessages : [],
     usage: usage(raw.usage),
     chatUsage: usage(raw.chatUsage),
+    lastContext: { agent: num(raw.lastContext?.agent, 0), chat: num(raw.lastContext?.chat, 0) },
     allowRules,
   }
 }

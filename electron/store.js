@@ -83,6 +83,7 @@ export function createSession({ cwd }) {
     chatMessages: [],
     usage: { input: 0, output: 0 },
     chatUsage: { input: 0, output: 0 },
+    lastContext: { agent: 0, chat: 0 },
     allowRules: [],
   }
   saveSession(session)

@@ -2,6 +2,21 @@
 // Groq, LM Studio, OpenAI itself, and any server speaking the same protocol.
 import { streamLines, ensureOk } from './util.js'
 
+// GET {baseUrl}/models — supported by OpenRouter, NVIDIA NIM, Groq, LM Studio, OpenAI.
+export async function listModels(config) {
+  const res = await fetch(`${config.baseUrl.replace(/\/+$/, '')}/models`, {
+    headers: config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {},
+    signal: AbortSignal.timeout(10_000),
+  })
+  await ensureOk(res)
+  const data = await res.json()
+  const raw = Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : []
+  return raw
+    .map((m) => ({ name: m.id || m.name }))
+    .filter((m) => typeof m.name === 'string' && m.name)
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
 function toOpenAIMessages(messages, system) {
   const out = [{ role: 'system', content: system }]
   for (const m of messages) {

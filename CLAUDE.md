@@ -79,11 +79,15 @@ src/
   components/
     Icons.jsx        inline SVG icon set.
     Sidebar.jsx      sessions list + lazy FileTree (fs:listDir per expand).
-    Chat.jsx         header, transcript, Markdown, ToolCard (status dot + collapse).
-    Composer.jsx     textarea, provider select, free-text model input (+ datalist of
-                     ollama models), send/stop.
+    Chat.jsx         header (model badge, usage, tabs), transcript, Markdown,
+                     ToolCard (status dot + collapse).
+    Composer.jsx     textarea, provider select, model popup with curated presets
+                     per provider (ANTHROPIC_MODELS, OPENAI_COMPAT_PRESETS +
+                     datalist of ollama models), send/stop.
     PermissionModal.jsx  DiffView built on diffLines() from 'diff' pkg.
-    SettingsModal.jsx    providers tab (incl. Ollama pull UI + PRESETS array), behavior tab.
+    SettingsModal.jsx    providers tab (incl. Ollama pull UI + PRESETS array with
+                     per-preset model suggestions + ANTHROPIC_MODELS datalist),
+                     behavior tab.
 index.html           has CSP meta tag — keep it when editing.
 scripts/check-docs.js docs drift checker (npm run docs:check).
 tests/               vitest suites for the pure helpers listed above.
@@ -126,6 +130,8 @@ Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal
 | cancelTurn(sessionId) | chat:cancel | aborts fetch + denies pending permission |
 | respondPermission(permId,result) | permission:respond | result: 'allow'\|'allow-always'\|'deny' |
 | listOllamaModels/pullOllamaModel | ollama:models/pull | pull streams 'ollama:pullProgress' events |
+| getOllamaModelsPath() | ollama:modelsPath | OLLAMA_MODELS env → %LOCALAPPDATA%\Ollama\server.log parse → ~/.ollama/models. Shown in the pull confirmation |
+| listCompatModels() | compat:models | live GET {baseUrl}/models with the stored key; {models:[{name}]} or {error} |
 | listDir/pickFolder | fs:listDir, dialog:pickFolder | |
 | onChatEvent(cb), onPullProgress(cb) | chat:event, ollama:pullProgress | return unsubscribe fn |
 
@@ -139,7 +145,7 @@ Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal
 | tool_start | callId,name,args | item status -> running |
 | tool_end | callId,ok,output(≤4000ch) | status -> done/error, attach output |
 | permission_request | permId,callId,name,args,preview | show modal. preview.kind: 'diff'{path,oldText,newText} \| 'command'{command} \| 'text'{text} |
-| usage | usage{input,output} | update badge |
+| usage | usage{input,output}, context | update badge; context = THIS call's in+out tokens → feeds the context meter (per-mode) |
 | error | message,cancelled? | push error item |
 | turn_end | | running=false, refresh sessions, close live team item |
 | team_start | size, members[{agentId,role}] | push {kind:'team', live:true} item |
@@ -174,6 +180,7 @@ assistant_message, error, turn_end (no tool_* / team_* / permission events).
   chatMessages: [...],                // CHAT tab history: {role, content, attachments?}
   usage: { input, output },           // cumulative AGENT tokens
   chatUsage: { input, output },       // cumulative CHAT tokens
+  lastContext: { agent, chat },       // last request's in+out tokens per tab (context meter seed)
   allowRules: [{ tool, scope }] }     // scoped perms: scope='*'|exact command|lowercased path
                                       // (legacy autoAllow:[tool] migrated to scope:'*')
 
@@ -250,6 +257,14 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
   If safeStorage unavailable (some Linux), keys stay plaintext. NEVER log key values.
 - Chat tab shares the per-session run lock with Agent/Team (one turn per session at a time).
   Dropped files: modern Electron File has no .path — use webUtils.getPathForFile (in preload).
+- Context meter: window size from src/lib/context.js contextWindowFor — EXACT for ollama
+  (numCtx), substring-lookup heuristic for cloud (fallback 128k). Used tokens = usage event's
+  `context` + streamText.length/4 while streaming. Meter renders in Chat.jsx header.
+- ModelMenu (Composer): openai-compat uses LIVE compat:models list (curated
+  OPENAI_COMPAT_PRESETS only as fallback); session.model + settings default are always
+  pinned into the list so the connected model is never missing. List render capped at 200.
+- Ollama pull now requires a confirmation step (requestPull → pull-confirm panel showing
+  the resolved models path → startPull). Keep the two-step flow.
 - Attachment caps: 1MB extracted text per file (attachments.js), 5MB total per message
   (Composer addFiles). Truncation/errors are shown in UI AND injected into the prompt via
   expandChatContent — unsupported/binary files produce an error attachment, never silence.
@@ -264,6 +279,31 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
 5. Update DOCUMENTATION.md + this file + AGENTS.md (if present) + all changelogs.
 
 ## Changelog
+
+### v0.3.1 — 2026-07-06 · Context meter, pull confirmation, live provider models
+- **Context meter** (Claude Code style) in the chat header: usage events now carry
+  `context` (that call's in+out tokens); session.lastContext persists it per tab;
+  src/lib/context.js maps model→window size; live estimate adds streamText/4 while
+  streaming. Green/yellow/red at 60/85%.
+- **Pull confirmation**: Pull button now shows a yes/no panel with the resolved local
+  download path (ollama:modelsPath: env → server.log → default) before downloading.
+- **Live OpenAI-compatible model list**: compat:models fetches {baseUrl}/models with the
+  stored key; ModelMenu + settings datalist show real provider models; current/default
+  model always pinned. Fixes "connected model not in the list" (e.g. NVIDIA NIM).
+- Audited external "Antigravity" edits (curated preset lists, model badge, datalists):
+  kept, refreshed stale Anthropic model ids to current generation (claude-sonnet-5 etc.).
+
+### 2026-07-06 · Model display improvements
+- **Composer ModelMenu**: non-Ollama providers now show curated model suggestions
+  (context-aware by baseUrl for OpenAI-compat, static list for Anthropic) instead of
+  a blank list. "Suggested models" section header appears; free-text always available.
+- **Chat header model badge**: new `.model-badge` chip shows the active model name
+  with hover tooltip (provider + model). Positioned before the usage badge.
+- **Settings datalists**: OpenAI-compatible and Anthropic model fields now have
+  `<datalist>` suggestions matching PRESETS[].models / ANTHROPIC_MODELS.
+- **Model pill tooltip**: Composer model button title shows full model name on hover.
+- PRESETS in SettingsModal.jsx gained a `models` array per preset entry.
+- New CSS: `.model-badge`, `.model-menu-section`.
 
 ### v0.3.0 — 2026-07-06 · Chat tab, attachments, safety hardening
 - Per-session **Agent | Chat** tabs. Chat = electron/agent/chat.js (runChatTurn), tools:[],

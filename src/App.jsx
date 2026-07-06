@@ -56,6 +56,9 @@ export default function App() {
   const [permission, setPermission] = useState(null)
   const [usage, setUsage] = useState({ input: 0, output: 0 })
   const [chatUsage, setChatUsage] = useState({ input: 0, output: 0 })
+  const [agentCtx, setAgentCtx] = useState(0)
+  const [chatCtx, setChatCtx] = useState(0)
+  const [compatModels, setCompatModels] = useState([])
   const [showSettings, setShowSettings] = useState(false)
   const [insert, setInsert] = useState(null)
   const [ollamaModels, setOllamaModels] = useState([])
@@ -76,11 +79,17 @@ export default function App() {
     else { setOllamaModels([]); setOllamaError(r.error) }
   }, [])
 
+  const refreshCompatModels = useCallback(async () => {
+    const r = await window.agentx.listCompatModels()
+    setCompatModels(r.models || [])
+  }, [])
+
   useEffect(() => {
     window.agentx.getSettings().then(setSettings)
     refreshSessions()
     refreshOllamaModels()
-  }, [refreshSessions, refreshOllamaModels])
+    refreshCompatModels()
+  }, [refreshSessions, refreshOllamaModels, refreshCompatModels])
 
   useEffect(() => {
     const flushStream = () => {
@@ -155,8 +164,13 @@ export default function App() {
           setPermission(ev)
           break
         case 'usage':
-          if (isChat) setChatUsage({ ...ev.usage })
-          else setUsage({ ...ev.usage })
+          if (isChat) {
+            setChatUsage({ ...ev.usage })
+            if (ev.context != null) setChatCtx(ev.context)
+          } else {
+            setUsage({ ...ev.usage })
+            if (ev.context != null) setAgentCtx(ev.context)
+          }
           break
         case 'error':
           flushStream()
@@ -185,6 +199,8 @@ export default function App() {
     setChatItems(chatItemsFromMessages(s.chatMessages))
     setUsage(s.usage || { input: 0, output: 0 })
     setChatUsage(s.chatUsage || { input: 0, output: 0 })
+    setAgentCtx(s.lastContext?.agent || 0)
+    setChatCtx(s.lastContext?.chat || 0)
     setTab('agent')
     setStreamText('')
     streamBuf.current = ''
@@ -250,6 +266,7 @@ export default function App() {
     setSettings(next)
     setShowSettings(false)
     refreshOllamaModels()
+    refreshCompatModels()
   }
 
   if (!settings) return null
@@ -276,16 +293,19 @@ export default function App() {
           {session ? (
             <>
               <Chat
-                session={session} tab={tab} onTab={setTab}
+                session={session} settings={settings} tab={tab} onTab={setTab}
                 items={items} chatItems={chatItems}
                 streamText={streamText} turnMode={turnMode}
                 running={running} usage={usage} chatUsage={chatUsage}
+                agentCtx={agentCtx} chatCtx={chatCtx}
                 onChangeFolder={changeFolder}
               />
               <Composer
                 session={session} settings={settings} ollamaModels={ollamaModels}
+                compatModels={compatModels}
                 mode={tab} running={running} onSend={send} onStop={stop}
                 onUpdateSession={updateSession} onRefreshModels={refreshOllamaModels}
+                onRefreshCompat={refreshCompatModels}
                 insert={insert}
               />
             </>
@@ -312,6 +332,7 @@ export default function App() {
           settings={settings}
           ollamaModels={ollamaModels}
           ollamaError={ollamaError}
+          compatModels={compatModels}
           onRefreshModels={refreshOllamaModels}
           onSave={saveSettings}
           onClose={() => setShowSettings(false)}

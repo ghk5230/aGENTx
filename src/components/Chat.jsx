@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderMarkdown } from '../lib/markdown.js'
+import { contextWindowFor, fmtK } from '../lib/context.js'
 import { ChevronIcon, FolderIcon, UsersIcon } from './Icons.jsx'
 
 function Markdown({ text }) {
@@ -96,9 +97,25 @@ function AttachmentChips({ attachments }) {
   )
 }
 
+// Claude Code-style context meter: fill bar + percent of the model's window.
+function ContextMeter({ used, window: win, live }) {
+  if (!used) return null
+  const pct = Math.min(100, Math.round((used / win) * 100))
+  const level = pct >= 85 ? 'hot' : pct >= 60 ? 'warm' : ''
+  return (
+    <span
+      className={`ctx-badge ${level} ${live ? 'live' : ''}`}
+      title={`Context window: ~${used.toLocaleString()} of ${win.toLocaleString()} tokens used (${pct}%)\nMeasured from the last request; the window size for cloud models is a best-effort estimate.`}
+    >
+      <span className="ctx-bar"><span style={{ width: `${pct}%` }} /></span>
+      {pct}% · {fmtK(used)}/{fmtK(win)}
+    </span>
+  )
+}
+
 export default function Chat({
-  session, tab, onTab, items, chatItems, streamText, turnMode,
-  running, usage, chatUsage, onChangeFolder,
+  session, settings, tab, onTab, items, chatItems, streamText, turnMode,
+  running, usage, chatUsage, agentCtx, chatCtx, onChangeFolder,
 }) {
   const scrollRef = useRef(null)
   const stickToBottom = useRef(true)
@@ -120,6 +137,12 @@ export default function Chat({
   const showThinking = running && !streamText && turnMode === tab
   const list = tab === 'chat' ? chatItems : items
 
+  // Live context estimate: last request's tokens, plus ~chars/4 for text
+  // currently streaming in (so the meter moves in real time mid-response).
+  const ctxBase = tab === 'chat' ? chatCtx : agentCtx
+  const ctxUsed = ctxBase + (showStream ? Math.round(streamText.length / 4) : 0)
+  const ctxWindow = contextWindowFor(session, settings)
+
   return (
     <div className="chat">
       <header className="chat-header">
@@ -129,8 +152,15 @@ export default function Chat({
           <button className={tab === 'chat' ? 'active' : ''} onClick={() => onTab('chat')}>Chat</button>
         </div>
         <div className="chat-header-right">
+          <span
+            className="model-badge"
+            title={`Provider: ${session.provider}${session.model ? `\nModel: ${session.model}` : ''}`}
+          >
+            {session.model || 'no model'}
+          </span>
+          <ContextMeter used={ctxUsed} window={ctxWindow} live={running && turnMode === tab} />
           {tokens > 0 && (
-            <span className="usage-badge" title={`${tab}: ${activeUsage.input.toLocaleString()} in / ${activeUsage.output.toLocaleString()} out`}>
+            <span className="usage-badge" title={`${tab} total: ${activeUsage.input.toLocaleString()} in / ${activeUsage.output.toLocaleString()} out`}>
               {tab} · {tokens.toLocaleString()} tok
             </span>
           )}

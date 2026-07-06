@@ -2,18 +2,30 @@ import { useEffect, useState } from 'react'
 import { XIcon, DownloadIcon } from './Icons.jsx'
 
 const PRESETS = [
-  { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1', hint: 'Hundreds of open + frontier models, some free. Model e.g. deepseek/deepseek-chat-v3' },
-  { label: 'NVIDIA NIM', url: 'https://integrate.api.nvidia.com/v1', hint: 'Free API key at build.nvidia.com. Nemotron e.g. nvidia/llama-3.3-nemotron-super-49b-v1.5' },
-  { label: 'Groq', url: 'https://api.groq.com/openai/v1', hint: 'Very fast open models. Model e.g. llama-3.3-70b-versatile' },
-  { label: 'LM Studio (local)', url: 'http://localhost:1234/v1', hint: 'Local server — no key needed. Use the model id shown in LM Studio.' },
-  { label: 'OpenAI', url: 'https://api.openai.com/v1', hint: 'Model e.g. gpt-4.1' },
+  { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1', hint: 'Hundreds of open + frontier models, some free. Model e.g. deepseek/deepseek-chat-v3',
+    models: ['deepseek/deepseek-chat-v3', 'google/gemini-2.5-pro-preview', 'anthropic/claude-sonnet-4', 'meta-llama/llama-4-maverick', 'qwen/qwen3-235b-a22b'] },
+  { label: 'NVIDIA NIM', url: 'https://integrate.api.nvidia.com/v1', hint: 'Free API key at build.nvidia.com. Nemotron e.g. nvidia/llama-3.3-nemotron-super-49b-v1.5',
+    models: ['nvidia/llama-3.3-nemotron-super-49b-v1.5', 'nvidia/llama-3.1-nemotron-ultra-253b-v1', 'deepseek/deepseek-r1', 'meta/llama-3.3-70b-instruct'] },
+  { label: 'Groq', url: 'https://api.groq.com/openai/v1', hint: 'Very fast open models. Model e.g. llama-3.3-70b-versatile',
+    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'gemma2-9b-it', 'mixtral-8x7b-32768'] },
+  { label: 'LM Studio (local)', url: 'http://localhost:1234/v1', hint: 'Local server — no key needed. Use the model id shown in LM Studio.',
+    models: [] },
+  { label: 'OpenAI', url: 'https://api.openai.com/v1', hint: 'Model e.g. gpt-4.1',
+    models: ['gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano', 'o4-mini', 'gpt-4o'] },
 ]
 
-export default function SettingsModal({ settings, ollamaModels, ollamaError, onRefreshModels, onSave, onClose }) {
+const ANTHROPIC_MODELS = [
+  'claude-sonnet-5',
+  'claude-opus-4-8',
+  'claude-haiku-4-5-20251001',
+]
+
+export default function SettingsModal({ settings, ollamaModels, ollamaError, compatModels, onRefreshModels, onSave, onClose }) {
   const [tab, setTab] = useState('providers')
   const [s, setS] = useState(() => structuredClone(settings))
   const [pullName, setPullName] = useState('')
   const [pull, setPull] = useState(null) // { name, status, completed, total, error, done }
+  const [pullConfirm, setPullConfirm] = useState(null) // { name, path }
 
   const set = (path, value) => {
     setS((prev) => {
@@ -31,9 +43,17 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, onR
     return off
   }, [])
 
-  async function startPull() {
+  // Step 1: ask for confirmation, showing where the model will be stored on disk.
+  async function requestPull() {
     const name = pullName.trim()
     if (!name) return
+    const path = await window.agentx.getOllamaModelsPath()
+    setPullConfirm({ name, path })
+  }
+
+  // Step 2: user said yes — actually download.
+  async function startPull(name) {
+    setPullConfirm(null)
     setPull({ name, status: 'starting…' })
     const r = await window.agentx.pullOllamaModel(name)
     if (r?.error) setPull({ name, error: r.error })
@@ -88,9 +108,29 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, onR
                   </div>
                   <div className="field-row">
                     <input placeholder="model name to pull…" value={pullName} onChange={(e) => setPullName(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && startPull()} />
-                    <button className="btn subtle" onClick={startPull}><DownloadIcon size={14} /> Pull</button>
+                      onKeyDown={(e) => e.key === 'Enter' && requestPull()} />
+                    <button className="btn subtle" onClick={requestPull}><DownloadIcon size={14} /> Pull</button>
                   </div>
+                  {pullConfirm && (
+                    <div className="pull-confirm">
+                      <div className="pull-confirm-q">
+                        Download <b>{pullConfirm.name}</b> to this computer?
+                      </div>
+                      <div className="pull-confirm-path">
+                        It will be stored in <code>{pullConfirm.path}</code>
+                      </div>
+                      <div className="pull-confirm-note">
+                        Models are often several GB and stay on disk until you remove them
+                        (<code>ollama rm {pullConfirm.name}</code>).
+                      </div>
+                      <div className="pull-confirm-actions">
+                        <button className="btn ghost" onClick={() => setPullConfirm(null)}>No, cancel</button>
+                        <button className="btn primary" onClick={() => startPull(pullConfirm.name)}>
+                          <DownloadIcon size={14} /> Yes, download
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {pull && (
                     <div className="pull-progress">
                       {pull.error ? <span className="bad">✗ {pull.error}</span>
@@ -117,8 +157,14 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, onR
                 <div className="field-row">
                   <label>API key<input type="password" value={s.openaiCompat.apiKey} placeholder="sk-…"
                     onChange={(e) => set('openaiCompat.apiKey', e.target.value)} /></label>
-                  <label>Default model<input value={s.openaiCompat.model} placeholder="model id…"
-                    onChange={(e) => set('openaiCompat.model', e.target.value)} /></label>
+                  <label>Default model
+                    <input list="settings-compat-models" value={s.openaiCompat.model} placeholder="model id…"
+                      onChange={(e) => set('openaiCompat.model', e.target.value)} />
+                    <datalist id="settings-compat-models">
+                      {[...new Set([...(compatModels || []).map((m) => m.name), ...(preset?.models || [])])]
+                        .map((m) => <option key={m} value={m} />)}
+                    </datalist>
+                  </label>
                 </div>
                 {preset && <div className="prov-hint">{preset.hint}</div>}
               </section>
@@ -128,8 +174,13 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, onR
                 <div className="field-row">
                   <label>API key<input type="password" value={s.anthropic.apiKey} placeholder="sk-ant-…"
                     onChange={(e) => set('anthropic.apiKey', e.target.value)} /></label>
-                  <label>Default model<input value={s.anthropic.model} placeholder="claude-sonnet-5"
-                    onChange={(e) => set('anthropic.model', e.target.value)} /></label>
+                  <label>Default model
+                    <input list="settings-anthropic-models" value={s.anthropic.model} placeholder="claude-sonnet-5"
+                      onChange={(e) => set('anthropic.model', e.target.value)} />
+                    <datalist id="settings-anthropic-models">
+                      {ANTHROPIC_MODELS.map((m) => <option key={m} value={m} />)}
+                    </datalist>
+                  </label>
                 </div>
               </section>
             </>
