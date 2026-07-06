@@ -1,0 +1,218 @@
+# aGENTx — Your AI Coding Assistant
+
+**aGENTx is a Windows desktop app where you describe what you want in plain English,
+and an AI does the coding work for you** — it reads your files, writes code, fixes bugs,
+and runs commands, right on your computer. Before it changes anything, it shows you
+exactly what it's about to do and asks for your permission.
+
+You don't need to know how AI works to use it. This guide starts from zero.
+
+> 📖 Deeper reading: [DOCUMENTATION.md](DOCUMENTATION.md) (full guide with diagrams) ·
+> [CLAUDE.md](CLAUDE.md) (technical reference for AI agents working on this codebase)
+
+---
+
+## 1. What is an "AI coding agent"? (60-second explanation)
+
+You've probably seen chatbots like ChatGPT that *answer questions* about code.
+An **agent** goes one step further: it can actually **do things** —
+
+- 📄 open and read the files in your project folder
+- ✏️ create new files and edit existing ones
+- ⚡ run commands (install packages, run tests, start programs)
+- 🔁 look at the results and keep working until the job is done
+
+Think of it as a junior developer sitting at your computer: you give instructions,
+it does the work, and **it must ask you before touching anything** — you'll see a
+popup showing the exact change, and you click *Allow* or *Deny*.
+
+A few words you'll see in this app:
+
+| Word | Plain meaning |
+|---|---|
+| **Model / LLM** | The "brain" — the AI program that reads and writes text. Different models have different skill levels. |
+| **Local model** | A brain that runs entirely **on your PC**. Free, private, works offline. Needs a decent computer. |
+| **Cloud model** | A brain running on someone else's servers. Often smarter, but needs internet and usually an **API key**. |
+| **API key** | A password-like code that lets the app use a cloud model on your account. |
+| **Token** | The unit AI text is measured in (~¾ of a word). Cloud providers charge per token; local models are free. |
+| **Prompt** | The message you type telling the agent what you want. |
+
+---
+
+## 2. What you need before starting
+
+### a) Node.js (the app runs on it)
+
+1. Go to [nodejs.org](https://nodejs.org) and install the **LTS** version (click through with defaults).
+2. Check it worked: open **PowerShell** (press `Win`, type "powershell", Enter) and run:
+   ```powershell
+   node --version
+   ```
+   Any version 20 or higher is fine.
+
+### b) Ollama (for free local AI) — recommended
+
+1. Download from [ollama.com/download](https://ollama.com/download) and install.
+2. After installing, Ollama runs quietly in your system tray. That's all it needs to do.
+
+*No Ollama, or a weak PC? Skip this — you can use a cloud model instead (step 5).*
+
+---
+
+## 3. Install and start aGENTx
+
+Open PowerShell **in this folder** (in File Explorer, click the address bar,
+type `powershell`, press Enter), then:
+
+```powershell
+npm install     # one time only — downloads the app's components (a few minutes)
+npm start       # builds and opens the app
+```
+
+From then on, `npm start` is all you ever run.
+
+---
+
+## 4. Get yourself a model (the AI brain)
+
+When the app opens, click **⚙ Settings** at the bottom-left.
+
+**Easiest path — local & free:**
+
+1. In the **Ollama** section, find the **Pull** box.
+2. Type a model name and click **Pull**. It downloads with a progress bar (one time).
+   Good first choices:
+
+   | Your PC | Model to type | Download |
+   |---|---|---|
+   | 8 GB RAM | `llama3.2:3b` | ~2 GB |
+   | 16 GB RAM | `qwen2.5-coder:7b` | ~4.7 GB |
+   | 32 GB RAM / good GPU | `qwen2.5-coder:14b` | ~9 GB |
+
+3. When it finishes, type that same name into **Default model**, and click **Save**.
+
+> You can pull **any** model listed at [ollama.com/library](https://ollama.com/library) —
+> you're never limited to a menu.
+
+**Alternative path — cloud (smarter, needs internet):**
+
+1. In the **OpenAI-compatible** section, choose a preset:
+   - **NVIDIA NIM** — free API key from [build.nvidia.com](https://build.nvidia.com); gives you big open models like Nemotron.
+   - **OpenRouter** — key from [openrouter.ai](https://openrouter.ai); hundreds of models, some free.
+2. Paste your API key, type a model id (each site shows its list), **Save**.
+3. Or use the **Anthropic** section with an Anthropic API key for Claude models
+   (excellent at coding, pay-per-use).
+
+---
+
+## 5. Your first conversation
+
+1. On the welcome screen, click **Open a project folder**.
+   *First time? Just make an empty folder like `C:\test-project` and pick it.*
+2. Notice the two tabs at the top — **Agent** and **Chat**. Leave it on **Agent** for now
+   (that's the one that can actually do work). At the bottom, check the provider
+   (e.g. *Ollama*) and click the model pill to pick your model.
+3. Type this and press **Enter**:
+
+   > Create a Python script that asks for my name and greets me. Then show me how to run it.
+
+4. Watch what happens:
+   - The agent "thinks" and text streams in.
+   - **Cards** appear showing each action (📄 reading, ✏️ writing…). Click a card to see details.
+   - A **popup** appears before it creates the file — showing the exact content in green.
+     Click **Allow once**.
+5. That's it. You just used an AI agent.
+
+**Everyday examples of what to ask:**
+
+- *"Explain what this project does"* (great first question on any real folder)
+- *"Fix the error I get when I run `python main.py` — run it yourself to see it"*
+- *"Add a dark mode toggle to my website"*
+- *"Write tests for utils.py and run them"*
+
+**Just want to chat or ask about a document? Use the Chat tab.**
+
+Click the **Chat** tab at the top. This is an ordinary chatbot — it can't touch your files
+or run anything, so it never interrupts with permission popups. Two things it's great for:
+
+- **Asking questions** — "explain how JSON works", "what's a good name for this function?"
+- **Analyzing files you attach** — click **Attach** (or drag a file onto the box) and ask
+  about it: "summarize this PDF", "what's wrong with this error log?". It handles text and
+  code files, PDFs, and Word (.docx) documents. Big files are trimmed (you'll see a
+  "truncated" note); files it can't read (like images) show a clear "failed" tag.
+
+The Chat tab keeps its own separate history, so casual questions don't clutter your Agent
+work. When you want the assistant to *actually make a change* it suggested, switch back to
+the Agent tab and ask there.
+
+**Want a second opinion? Turn on the Team.**
+
+Next to the model picker there's a **Team** button. Switch it on and your next question
+goes to a whole team of AI agents (4 by default, up to 10 — change it in Settings →
+Behavior). Each takes a different role — one hunts bugs, one checks security, one plays
+devil's advocate — they investigate your project independently (reading only, never
+changing anything), and a team lead combines their findings into one answer. You can
+click each team member's chip to read their individual report. Great for big decisions
+("should I restructure this?") or tricky bugs; overkill for small tasks — and note it
+takes several times longer than a normal question. Don't want the button at all?
+Turn the whole feature off in Settings → Behavior → "Enable Agent Team".
+
+**Good habits:**
+
+- One task per message. Small, clear asks beat huge vague ones.
+- If it stops mid-way, just type *"continue"*.
+- Wrong direction? Press the ⏹ **stop** button and rephrase.
+- Start a **new session** (＋ in the sidebar) for each separate task — a fresh
+  conversation keeps the agent focused.
+
+---
+
+## 6. The permission popups (your safety net)
+
+The agent **cannot** silently change your computer. By default:
+
+| The agent wants to… | What you see |
+|---|---|
+| Read files / search | Nothing — reading is always safe and automatic |
+| Create or edit a file | Popup with the change shown in green (added) and red (removed) |
+| Run a command | Popup showing the exact command |
+
+Your choices in the popup:
+- **Allow once** — just this action.
+- **Always allow … this session** — stop asking about this type of action in this conversation.
+- **Deny** — block it; the agent will ask you how to proceed.
+
+You can relax or tighten this in **Settings → Behavior**. The "YOLO" mode (never ask)
+is for folders you can afford to break.
+
+---
+
+## 7. When something goes wrong
+
+| Problem | Fix |
+|---|---|
+| App doesn't start | Run `npm install` again, then `npm start` |
+| "not reachable" next to Ollama in Settings | Ollama isn't running — launch it from the Start menu |
+| Agent chats but never creates files | Your model can't use tools — pull `qwen2.5-coder:7b` and use that |
+| "this model requires a subscription" | Models ending in `:cloud` need a paid Ollama account — use a local model or a cloud preset instead |
+| Cloud model says 401 / unauthorized | API key is missing or wrong in Settings |
+| Replies are slow | Normal for local models on modest PCs — try a smaller model or a cloud provider |
+| Answer got cut off / confused | In Settings → Ollama, raise **Context length** (needs more RAM) |
+
+More detail: [DOCUMENTATION.md § Troubleshooting](DOCUMENTATION.md#8-troubleshooting).
+
+---
+
+## 8. Is my stuff private?
+
+- **Local models (Ollama):** everything stays on your PC. Nothing is uploaded anywhere.
+- **Cloud models:** your messages and the file contents the agent reads are sent to
+  that provider (NVIDIA, OpenRouter, Anthropic…) to generate answers — same deal as
+  any AI service.
+- Your settings, API keys, and chat history are stored only on your PC, at
+  `%APPDATA%\agentx\agentx-data\`.
+
+---
+
+*Developers: `npm run dev` gives hot reload. Architecture, protocols, and contribution
+recipes are in [DOCUMENTATION.md](DOCUMENTATION.md) and [CLAUDE.md](CLAUDE.md).*

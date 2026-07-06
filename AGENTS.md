@@ -1,0 +1,318 @@
+# aGENTx — LLM Working Context
+
+> **Machine edition** of the project docs. Human companion: [DOCUMENTATION.md](DOCUMENTATION.md).
+> This file mirrors [CLAUDE.md](CLAUDE.md) (agent-name wording aside) — keep them in sync.
+>
+> **MAINTENANCE CONTRACT (binding for every future session):** any change to code or behavior
+> MUST update BOTH this file (file map, schemas, protocols, gotchas as applicable) AND
+> DOCUMENTATION.md (features, diagrams, troubleshooting as applicable), plus a changelog entry
+> in each. Do this in the same turn as the code change, not "later".
+
+## Project summary
+
+Codex-style desktop coding agent. Electron (ESM main process) + React 19 via Vite.
+Providers: Ollama (local), OpenAI-compatible endpoints (NVIDIA NIM / OpenRouter / Groq /
+LM Studio / OpenAI), Anthropic Messages API. All provider calls, file I/O, and shell execution
+happen in the Electron **main** process; renderer is sandboxed (contextIsolation, no Node).
+
+User priorities: Ollama-first; must never be locked to a dropdown of models (free-text model
+field + pull-any-model UI + OpenAI-compatible custom endpoints); keep absorbing features from
+modern coding agents.
+
+## Commands
+
+```powershell
+npm run dev        # vite dev server + electron with hot reload (VITE_DEV_SERVER_URL)
+npm run build      # vite build -> dist/
+npm start          # build + electron (production mode, loads dist/index.html)
+npm test           # vitest: pure helpers (containment, perms, expansion, normalize)
+npm run docs:check # docs drift check (changelog versions, sections, tool coverage)
+```
+
+Verify changes with `npm run build` + `npm test` + `npm run docs:check` (all must pass) and a
+manual launch. Node ESM everywhere except `preload.cjs` (must stay CJS).
+
+## File map
+
+```
+electron/
+  main.js            App entry. BrowserWindow (titleBarStyle hidden + titleBarOverlay),
+                     all ipcMain handlers, run registry (Map sessionId->AbortController),
+                     pendingPermissions (Map permId->{resolve,sessionId}).
+  preload.cjs        contextBridge -> window.agentx. CJS ON PURPOSE (sandboxed preload).
+  store.js           settings + sessions as JSON under app.getPath('userData')/agentx-data/.
+                     Atomic writes (tmp+rename), corrupt files renamed *.corrupt, API keys
+                     encrypted at rest via safeStorage ('enc:v1:<b64>'; plaintext fallback).
+  store-normalize.js PURE (no electron): DEFAULT_SETTINGS, normalizeSettings/normalizeSession,
+                     schemaVersion stamps, autoAllow->allowRules migration. Unit-tested.
+  attachments.js     Chat-tab file reading in MAIN process: pickAndRead/readMany. Text files
+                     direct, PDF via pdf-parse v2 (PDFParse class), DOCX via mammoth (both
+                     lazy-imported). 25MB raw refusal, 1MB extracted-text cap per file.
+  agent/
+    loop.js          runTurn(): provider-agnostic agent loop, max 40 iterations.
+                     systemPrompt(), checkPermission(), handleToolCall().
+                     Exports PROVIDERS + CONFIG_KEYS (reused by team.js).
+    team.js          runTeamTurn(): Agent Team. ROLES list (10 role/focus pairs),
+                     runPool concurrency (ollama:2, cloud:4), per-member mini-loop
+                     (max 8 rounds, READ-ONLY tools enforced here), then team-lead
+                     synthesis streamed via text_delta. No permissions needed.
+    chat.js          runChatTurn(): Chat tab. tools:[] always, no permissions, history in
+                     session.chatMessages, usage in session.chatUsage. expandChatContent()
+                     (exported, tested) turns attachments into delimited prompt sections.
+    tools.js         TOOL_DEFS (JSON-schema), READ_ONLY_TOOLS set, executeTool(),
+                     buildPermissionPreview(), resolveSafe (containment), permissionScope +
+                     matchesAllowRule (scoped perms). Tools: read_file, write_file, edit_file,
+                     list_dir, glob, grep, run_command (read_file/list_dir/glob/grep read-only).
+  providers/
+    util.js          streamLines(res) NDJSON/SSE line splitter; ensureOk(res).
+    ollama.js        chat() /api/chat NDJSON; listModels() /api/tags; pull() /api/pull.
+    openai.js        chat() {baseUrl}/chat/completions SSE; accumulates tool-call arg
+                     string fragments by index.
+    anthropic.js     chat() api.anthropic.com/v1/messages SSE; groups consecutive tool
+                     results into ONE user message (API requirement).
+src/
+  main.jsx           entry; imports highlight.js CSS + styles.css.
+  App.jsx            all app state; chat-event dispatcher; itemsFromMessages() rebuilds
+                     transcript items from stored messages.
+  styles.css         entire design system (CSS vars in :root).
+  lib/markdown.js    marked v18 + DOMPurify + highlight.js. NOTE: marked v13+ renderer
+                     receives token OBJECT: code({text, lang}).
+  components/
+    Icons.jsx        inline SVG icon set.
+    Sidebar.jsx      sessions list + lazy FileTree (fs:listDir per expand).
+    Chat.jsx         header, transcript, Markdown, ToolCard (status dot + collapse).
+    Composer.jsx     textarea, provider select, free-text model input (+ datalist of
+                     ollama models), send/stop.
+    PermissionModal.jsx  DiffView built on diffLines() from 'diff' pkg.
+    SettingsModal.jsx    providers tab (incl. Ollama pull UI + PRESETS array), behavior tab.
+index.html           has CSP meta tag — keep it when editing.
+scripts/check-docs.js docs drift checker (npm run docs:check).
+tests/               vitest suites for the pure helpers listed above.
+```
+
+## Internal message format (session.messages)
+
+```js
+{ role: 'user',      content: string }
+{ role: 'assistant', content: string, toolCalls: [{ id, name, args /* object */ }],
+  team?: { size, members: [{ role, report }] } }  // present on Agent Team answers;
+                                                  // provider converters IGNORE it —
+                                                  // only the synthesis text re-enters context
+{ role: 'tool',      toolCallId: string, toolName: string, content: string /* result */ }
+```
+Each provider module converts this neutral format to its wire format. Tool args are always
+parsed **objects** internally; openai.js stringifies on the way out, parses on the way in.
+
+## Provider contract
+
+`chat({ messages, tools, model, system, config, signal })` is an **async generator** yielding:
+
+```js
+{ type: 'text', text }                          // streamed content delta
+{ type: 'tool_calls', calls: [{id,name,args}] } // once, after stream ends
+{ type: 'usage', input, output }                // token counts
+```
+Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal`.
+
+## IPC surface (preload -> main)
+
+| window.agentx.* | channel | notes |
+|---|---|---|
+| getSettings/saveSettings | settings:get/save | |
+| listSessions/createSession/getSession/deleteSession/updateSession | sessions:* | update patch keys: title/provider/model/cwd |
+| sendMessage(sessionId,text,opts) | chat:send | opts:{team:true} -> runTeamTurn; opts:{mode:'chat', attachments?} -> runChatTurn (msg goes to chatMessages); returns {error} if a turn is already running (agent+chat share the per-session lock) |
+| pickChatFiles() | chat:pickFiles | dialog + read + extract in main; returns attachment objects |
+| readChatFiles(paths) | chat:readFiles | read + extract given absolute paths (drag/drop) |
+| getPathForFile(file) | (preload only) | webUtils.getPathForFile — dropped File objects have no .path in modern Electron |
+| cancelTurn(sessionId) | chat:cancel | aborts fetch + denies pending permission |
+| respondPermission(permId,result) | permission:respond | result: 'allow'\|'allow-always'\|'deny' |
+| listOllamaModels/pullOllamaModel | ollama:models/pull | pull streams 'ollama:pullProgress' events |
+| listDir/pickFolder | fs:listDir, dialog:pickFolder | |
+| onChatEvent(cb), onPullProgress(cb) | chat:event, ollama:pullProgress | return unsubscribe fn |
+
+## chat:event protocol (main -> renderer, all include sessionId AND mode)
+
+| type | payload | renderer behavior |
+|---|---|---|
+| turn_start | | running=true |
+| text_delta | text | buffered 40ms then appended to streamText |
+| assistant_message | message | finalize: push assistant item + pending tool items; clear stream |
+| tool_start | callId,name,args | item status -> running |
+| tool_end | callId,ok,output(≤4000ch) | status -> done/error, attach output |
+| permission_request | permId,callId,name,args,preview | show modal. preview.kind: 'diff'{path,oldText,newText} \| 'command'{command} \| 'text'{text} |
+| usage | usage{input,output} | update badge |
+| error | message,cancelled? | push error item |
+| turn_end | | running=false, refresh sessions, close live team item |
+| team_start | size, members[{agentId,role}] | push {kind:'team', live:true} item |
+| team_agent_start | agentId | member status -> running |
+| team_agent_tool | agentId, name | member tools counter +1 |
+| team_agent_end | agentId, ok, report | member status done/error + report |
+| team_synthesis_start | | team item synthesizing=true; lead answer then streams as text_delta |
+
+Order guarantee: assistant_message ALWAYS precedes its tool_start events (loop pushes the
+message before executing calls). Renderer relies on this to pre-create tool items.
+
+Every event carries `mode`. Renderer routes chat-mode events to chatItems/chatUsage and
+agent-mode events to items/usage; streamText is shared but only rendered when
+turnMode === active tab. Chat mode emits only: turn_start, text_delta, usage,
+assistant_message, error, turn_end (no tool_* / team_* / permission events).
+
+## Data schemas
+
+```js
+// settings.json  (schemaVersion 2; API keys stored as 'enc:v1:<b64>' when safeStorage available)
+{ schemaVersion, defaultProvider: 'ollama'|'openai-compat'|'anthropic',
+  permissionMode: 'ask-edits'|'ask-commands'|'auto',
+  teamEnabled: true,                    // master switch; false hides Team UI + backend ignores {team}
+  teamSize: 4,                          // Agent Team members, clamped 2-10
+  ollama: { host, model, numCtx },
+  openaiCompat: { baseUrl, apiKey, model },
+  anthropic: { apiKey, model } }
+
+// sessions/<id>.json  (schemaVersion 2)
+{ schemaVersion, id, title, cwd, provider, model, createdAt, updatedAt,
+  messages: [...],                    // AGENT transcript (internal format above)
+  chatMessages: [...],                // CHAT tab history: {role, content, attachments?}
+  usage: { input, output },           // cumulative AGENT tokens
+  chatUsage: { input, output },       // cumulative CHAT tokens
+  allowRules: [{ tool, scope }] }     // scoped perms: scope='*'|exact command|lowercased path
+                                      // (legacy autoAllow:[tool] migrated to scope:'*')
+
+// chat attachment object (in chatMessages[].attachments and IPC results)
+{ id, name, mime, size, text, truncated, error? }
+```
+
+Provider key -> settings key mapping: `ollama->ollama`, `openai-compat->openaiCompat`,
+`anthropic->anthropic` (CONFIG_KEYS in loop.js).
+
+## Recipes
+
+**Add a tool:** (1) TOOL_DEFS entry + implementation + executeTool case in
+electron/agent/tools.js; (2) add to READ_ONLY_TOOLS if it never mutates, else add a
+buildPermissionPreview branch; (3) summarizeArgs case in src/components/Chat.jsx;
+(4) mention in systemPrompt guidelines (loop.js) only if usage guidance is needed;
+(5) update both docs.
+
+**Add a provider:** (1) new module in electron/providers/ implementing the generator
+contract; (2) register in PROVIDERS + CONFIG_KEYS (loop.js); (3) DEFAULT_SETTINGS entry
+(store.js) + createSession default-model mapping; (4) PROVIDER_LABELS (Composer.jsx);
+(5) settings card (SettingsModal.jsx); (6) docs.
+
+**Add an IPC endpoint:** handler in main.js + method in preload.cjs + this file's table.
+
+**Add a settings/session field:** put the default + normalization in store-normalize.js
+(NOT ad-hoc in store.js), bump the relevant schemaVersion if the shape changes, add a
+normalize.test.js case, then wire UI. Never trust a loaded field's type — normalize it.
+
+**Add an attachment file type:** extend TEXT_EXTS / MIME_BY_EXT or add an extractor in
+attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) guard.
+
+## Gotchas / invariants
+
+- `package.json` has `"type": "module"`; Electron main is ESM. **preload.cjs must stay CJS.**
+- marked v18: custom renderer gets a token object (`code({text, lang})`), not (code, lang).
+- Ollama: default context is tiny — we always send `options.num_ctx` (settings.ollama.numCtx).
+  Ollama tool_calls may deliver `arguments` as object OR string; ollama.js handles both.
+  Tool-call ids: newer Ollama (0.31.x) DOES send an `id`, but ollama.js synthesizes its own —
+  harmless because the Ollama wire format correlates tool results by tool_name, not id.
+- Ollama `:cloud` models (e.g. glm-5.2:cloud) error with "requires a subscription" unless the
+  user has a paid Ollama account; the error surfaces cleanly through ensureOk → chat error.
+- openai.js sends `stream_options:{include_usage:true}` — most servers accept/ignore; if a
+  server 400s on it, that's the first thing to remove.
+- anthropic.js: consecutive role:'tool' messages MUST merge into one user message of
+  tool_result blocks; `max_tokens` is required (currently 8192).
+- Permission deadlock prevention: chat:cancel resolves that session's pending permissions
+  with 'deny' — keep this when touching cancellation.
+- Renderer only processes events where `ev.sessionId === activeIdRef.current`; concurrent
+  background turns still run in main but their UI updates are dropped (accepted v1 limit).
+- run_command spawns `powershell.exe -NoProfile -NonInteractive`; 120s timeout; output
+  capped 200k collected / 60k returned.
+- grep/glob ignore node_modules/.git/dist/build; grep caps: 3000 files, 1.5MB/file,
+  200 matches; binary detection = contains \0.
+- index.html carries the CSP meta tag (connect-src includes ws: for Vite HMR).
+- Session title auto-set from first user message (first 48 chars) in chat:send.
+- All three providers OMIT the `tools` key when the tools array is empty (synthesis pass
+  runs tool-free; some servers reject `tools: []`).
+- Agent Team: read-only enforcement lives in team.js runMember (non-read tools get a
+  refusal result), NOT in the permission system — team runs never prompt.
+- Renderer team item: live one is flagged `live:true` and closed (live:false) at
+  turn_end; stored sessions rebuild team items from message.team in itemsFromMessages.
+  Keep that flag logic when touching team events, or updates will hit stale cards.
+- Path containment: ALL path tools go through resolveSafe (rejects escapes, case-insensitive
+  for Windows). glob/grep also reject '..' in the pattern. Never bypass it. Preview builders
+  catch resolveSafe throws and return a 'text' preview with the block reason.
+- Scoped perms: "always allow" records {tool, scope} via permissionScope — exact command for
+  run_command, lowercased resolved path for write/edit, '*' otherwise. matchesAllowRule is
+  tool-specific (a write_file rule does NOT authorize edit_file). Legacy autoAllow migrates
+  to scope:'*' in normalizeSession.
+- Store: writes are atomic (tmp+rename); corrupt session JSON is renamed *.corrupt and skipped;
+  loaded settings/sessions ALWAYS pass through normalize (clamps enums, numbers, missing fields).
+- safeStorage keys: loadSettings returns DECRYPTED plaintext to the app; saveSettings re-encrypts.
+  If safeStorage unavailable (some Linux), keys stay plaintext. NEVER log key values.
+- Chat tab shares the per-session run lock with Agent/Team (one turn per session at a time).
+  Dropped files: modern Electron File has no .path — use webUtils.getPathForFile (in preload).
+- Attachment caps: 1MB extracted text per file (attachments.js), 5MB total per message
+  (Composer addFiles). Truncation/errors are shown in UI AND injected into the prompt via
+  expandChatContent — unsupported/binary files produce an error attachment, never silence.
+
+## Verification checklist (after changes)
+
+1. `npm run build` passes.
+2. `npm test` passes; `npm run docs:check` passes.
+3. Launch (`npx electron .`) — window opens, no errors in `--enable-logging` output.
+4. If loop/providers touched: one end-to-end turn against Ollama (needs `ollama serve`)
+   including a tool call with a permission prompt.
+5. Update DOCUMENTATION.md + this file + CLAUDE.md + all changelogs.
+
+## Changelog
+
+### v0.3.0 — 2026-07-06 · Chat tab, attachments, safety hardening
+- Per-session **Agent | Chat** tabs. Chat = electron/agent/chat.js (runChatTurn), tools:[],
+  no permissions, separate session.chatMessages + session.chatUsage. Old sessions without
+  these fields load via normalizeSession.
+- **Attachments** (Chat tab): attachments.js reads files in MAIN (text direct; PDF=pdf-parse
+  v2 PDFParse.getText; DOCX=mammoth). IPC chat:pickFiles/readFiles + webUtils.getPathForFile
+  for drag/drop. Object {id,name,mime,size,text,truncated,error?}. Caps 1MB/file, 5MB/msg.
+  expandChatContent() delimits them into the prompt; errors surfaced not swallowed.
+- **Path containment**: resolveSafe on all path tools; '..' rejected in glob/grep patterns.
+- **Scoped permissions**: allowRules[{tool,scope}] replace broad autoAllow (migrated).
+  permissionScope + matchesAllowRule; PermissionModal buttons reworded.
+- **Store hardening**: store-normalize.js (pure, tested), schemaVersion 2, atomic writes,
+  *.corrupt quarantine, safeStorage-encrypted API keys (plaintext fallback + migrate-on-save).
+- **Per-tab usage meters** in the chat header (agent vs chat token totals).
+- **Quality**: vitest (28 tests: containment, perm scopes, expansion, normalization) via
+  `npm test`; `npm run docs:check` (scripts/check-docs.js). E2E vs live Ollama PASS:
+  path escapes blocked (read+write), Chat answered from an attached file (PINEAPPLE42),
+  chatUsage tracked, assistant persisted to chatMessages.
+- Deps added: pdf-parse, mammoth (runtime); vitest (dev).
+
+### 2026-07-06 · Agent Team master switch
+settings.teamEnabled (default true). Checked in three places — treat `!== false` as
+enabled (older settings files lack the key): main.js chat:send (falls back to runTurn),
+Composer (hides button + strips flag at submit), SettingsModal (checkbox gates size UI).
+
+### v0.2.0 — 2026-07-06 · Agent Team
+New electron/agent/team.js (runTeamTurn); PROVIDERS/CONFIG_KEYS exported from loop.js;
+providers omit empty tools arrays; chat:send accepts {team}; settings.teamSize (2-10,
+default 4); message gains optional team field; renderer: team_* events, TeamCard,
+composer Team toggle, Behavior-tab size input, team styles. E2E PASS vs live Ollama
+(2 members, parallel read-only investigation, synthesis streamed, persistence OK,
+usage 9406in/13523out). Known small-model quirk: members may emit near-empty reports;
+synthesis handles it. Improvement candidate: retry/nudge prompt for empty reports.
+
+### 2026-07-06 · README rewritten for absolute beginners (no code changes)
+README.md = beginner onboarding (assume zero agent/AI knowledge; keep jargon out or
+define it). Technical/architecture content belongs in DOCUMENTATION.md + this file,
+NOT the README. Keep this split when updating docs.
+
+### 2026-07-06 · E2E verified against live Ollama (no code changes)
+Headless run of runTurn() with the real loop/tools/ollama modules, model
+`richardyoung/qwythos-9b-abliterated:latest` (user's installed local model, confirmed
+tool-capable), Ollama server 0.31.1: write_file with diff permission preview, allow,
+read_file, streamed final text, usage {input:4121, output:223}. All chat:event types
+observed in correct order. Gotchas above updated (:cloud subscription, tool-call ids).
+
+### v0.1.0 — 2026-07-06 · Initial build
+Full app as described above: Electron+React scaffold, 3 providers, 7-tool agent loop,
+permission system with diff previews, sessions, file tree, settings with Ollama pull,
+dark theme, CSP. Smoke-tested clean (Windows 11, Node 26, Electron via npm latest).
