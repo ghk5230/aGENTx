@@ -105,7 +105,8 @@ npm run dev      # development mode with hot reload
 1. Start Ollama (tray app or `ollama serve`) if you want local models.
 2. In the app, open **Settings** (bottom-left):
    - **Ollama** — choose or type a default model. Use the **Pull** box to download any model
-     from [ollama.com/library](https://ollama.com/library) by name.
+     from [ollama.com/library](https://ollama.com/library) by name. A confirmation box shows
+     the model name and the exact on-disk folder before any download starts.
    - **OpenAI-compatible** — pick a preset, paste your API key, type a model id.
    - **Anthropic** — paste your API key.
 3. Click **Open a project folder** and start chatting.
@@ -146,8 +147,15 @@ npm run dev      # development mode with hot reload
 - **Tool cards** — every agent action shows as a card: colored status dot
   (grey pending → yellow running → green done / red error), click to expand args and output.
 - **Composer** — Enter sends, Shift+Enter for newline. Provider and model switch per session;
-  click the model pill to search installed models or type any name. In the Chat tab the
-  composer shows an **Attach** button and accepts drag-and-drop files.
+  click the model pill to search models or type any name. For cloud providers the list is
+  fetched **live from your provider's API** (with your key), so every model you can actually
+  use is listed. In the Chat tab the composer shows an **Attach** button and accepts
+  drag-and-drop files.
+- **Context meter** (header, next to the token badge) — a live bar showing how full the
+  model's context window is, e.g. `9% · 12k/131k`. Updates in real time while a response
+  streams; turns yellow at 60% and red at 85%, warning you the model is close to
+  forgetting earlier parts of the conversation. Exact for Ollama (your Context length
+  setting); best-effort estimate for cloud models.
 - **Stop button** replaces Send while a turn is working.
 
 ### Agent vs Chat — which tab?
@@ -372,6 +380,29 @@ corrupted is set aside as `*.corrupt` rather than crashing the app.
 
 Keep newest entries on top. Every change to the app gets an entry here **and** in
 [CLAUDE.md](CLAUDE.md) / [AGENTS.md](AGENTS.md) § Changelog.
+
+### 2026-07-06 · Model display improvements
+- **Model suggestions in the composer**: switching to Anthropic or any OpenAI-compatible
+  provider now shows a curated list of common models (context-aware — e.g. NIM models
+  when using NVIDIA NIM, Groq models when using Groq). Free-text entry is always available.
+- **Model badge in the chat header**: you can now see the active model name at a glance
+  in every session, with a tooltip showing the full provider and model id.
+- **Settings model fields**: OpenAI-compatible and Anthropic "Default model" fields now
+  offer autocomplete suggestions matching the selected preset.
+- **Tooltip on model pill**: hovering the model button in the composer shows the full
+  model name (useful for long ids that get truncated).
+
+### v0.3.1 — 2026-07-06 · Context meter, pull confirmation, live provider models
+- **Live context-window meter** in the header (Claude Code style): percent + bar +
+  `used/window` tokens, updating in real time during streaming; yellow at 60%, red at 85%.
+  Tracked separately for Agent and Chat tabs and restored when you reopen a session.
+- **Pull confirmation**: downloading an Ollama model now asks yes/no first and shows the
+  local folder it will be stored in (auto-detected — e.g. a custom `OLLAMA_MODELS` path).
+- **Real model lists for cloud providers**: the model picker and Settings now fetch the
+  live list from your OpenAI-compatible provider (NVIDIA NIM, OpenRouter, Groq…) using
+  your API key — the model you're connected to always appears, with a ↻ refresh button.
+- Absorbed and polished externally-made UI tweaks (model badge in header, curated
+  suggestions); updated Claude model ids to the current generation.
 
 ### v0.3.0 — 2026-07-06 · Chat tab, file attachments & safety hardening
 - **Agent | Chat tabs** per session. Chat is a plain chatbot: no tools, no file changes,

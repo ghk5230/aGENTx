@@ -61,7 +61,10 @@ export async function runTurn(ctx) {
         } else if (ev.type === 'usage') {
           session.usage.input += ev.input
           session.usage.output += ev.output
-          emit({ type: 'usage', usage: session.usage })
+          // Context = this call's prompt+completion tokens ≈ how full the window is.
+          const context = ev.input + ev.output
+          session.lastContext = { ...(session.lastContext || {}), agent: context }
+          emit({ type: 'usage', usage: session.usage, context })
         }
       }
       const assistantMsg = { role: 'assistant', content: text, toolCalls }

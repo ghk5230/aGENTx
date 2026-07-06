@@ -59,7 +59,9 @@ export async function runChatTurn(ctx) {
       } else if (ev.type === 'usage') {
         session.chatUsage.input += ev.input
         session.chatUsage.output += ev.output
-        emit({ type: 'usage', usage: session.chatUsage })
+        const context = ev.input + ev.output
+        session.lastContext = { ...(session.lastContext || {}), chat: context }
+        emit({ type: 'usage', usage: session.chatUsage, context })
       }
     }
     const message = { role: 'assistant', content: text }

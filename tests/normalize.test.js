@@ -69,4 +69,10 @@ describe('normalizeSession', () => {
     expect(s.usage).toEqual({ input: 0, output: 7 })
     expect(s.chatUsage).toEqual({ input: 0, output: 0 })
   })
+
+  it('defaults and preserves lastContext for the context meter', () => {
+    expect(normalizeSession(minimal).lastContext).toEqual({ agent: 0, chat: 0 })
+    const s = normalizeSession({ ...minimal, lastContext: { agent: 12345, chat: 'bad' } })
+    expect(s.lastContext).toEqual({ agent: 12345, chat: 0 })
+  })
 })

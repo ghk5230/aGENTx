@@ -1,9 +1,11 @@
 import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import path from 'node:path'
+import os from 'node:os'
 import fs from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import * as store from './store.js'
 import * as ollama from './providers/ollama.js'
+import * as openaiCompat from './providers/openai.js'
 import { runTurn } from './agent/loop.js'
 import { runTeamTurn } from './agent/team.js'
 import { runChatTurn } from './agent/chat.js'
@@ -134,6 +136,29 @@ ipcMain.handle('ollama:models', async () => {
   const settings = store.loadSettings()
   try {
     return { models: await ollama.listModels(settings.ollama) }
+  } catch (err) {
+    return { error: String(err?.message || err) }
+  }
+})
+
+// Where Ollama stores pulled models: OLLAMA_MODELS env var, else the path the
+// running server logged at startup, else the stock default.
+ipcMain.handle('ollama:modelsPath', async () => {
+  if (process.env.OLLAMA_MODELS) return process.env.OLLAMA_MODELS
+  try {
+    const log = await fs.readFile(path.join(process.env.LOCALAPPDATA || '', 'Ollama', 'server.log'), 'utf8')
+    const m = [...log.matchAll(/OLLAMA_MODELS:(.*?) OLLAMA_[A-Z_]+:/g)].pop()
+    const found = m?.[1]?.replace(/\\\\/g, '\\').trim()
+    if (found) return found
+  } catch {}
+  return path.join(os.homedir(), '.ollama', 'models')
+})
+
+// Live model list from the configured OpenAI-compatible endpoint (/models).
+ipcMain.handle('compat:models', async () => {
+  const settings = store.loadSettings()
+  try {
+    return { models: await openaiCompat.listModels(settings.openaiCompat) }
   } catch (err) {
     return { error: String(err?.message || err) }
   }
