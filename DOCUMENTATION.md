@@ -359,6 +359,7 @@ corrupted is set aside as `*.corrupt` rather than crashing the app.
 | Ollama replies are truncated/confused | Raise **Context length** in Settings (needs RAM/VRAM) |
 | "this model requires a subscription" | Ollama models with a `:cloud` suffix run on Ollama's servers and need a paid Ollama account. Use a local model instead, or reach cloud models via the OpenAI-compatible provider (OpenRouter, NVIDIA NIM…) |
 | Team turn feels very slow | Normal on local models — it's team-size + 1 full model runs. Lower the team size, or use a fast cloud provider (Groq, NIM) for team turns |
+| The model says it's "Claude" or "ChatGPT" when it isn't | Normal — models absorb other AIs' names from training data and misreport their identity. Trust the **model badge** in the header instead: ✓ means the server's response metadata confirmed the model you selected actually answered; a yellow ⚠ means the server reported a different one |
 | Attached PDF/DOCX shows "failed" | Scanned/image-only PDFs have no extractable text; password-protected files can't be read. Try copying the text into a `.txt` |
 | Attachment chip says "truncated" | The file exceeded 1 MB of text; the model got the first 1 MB. Split the file or ask about a specific part |
 | Tool error "Path escapes the workspace" | Working as intended — the agent may only touch files inside the folder you opened. Open the other folder as its own session |
@@ -391,6 +392,13 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
   offer autocomplete suggestions matching the selected preset.
 - **Tooltip on model pill**: hovering the model button in the composer shows the full
   model name (useful for long ids that get truncated).
+
+### 2026-07-06 · Served-model verification badge
+- The model badge in the header now shows **✓** when the provider's response metadata
+  confirms your selected model actually served the reply, or a yellow **⚠** if the server
+  reported a different model. Hover for details. Added because language models routinely
+  *claim* to be Claude/ChatGPT regardless of what they really are — verified live with a
+  local model doing exactly that.
 
 ### v0.3.1 — 2026-07-06 · Context meter, pull confirmation, live provider models
 - **Live context-window meter** in the header (Claude Code style): percent + bar +

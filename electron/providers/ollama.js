@@ -38,10 +38,15 @@ export async function* chat({ messages, tools, model, system, config, signal }) 
   await ensureOk(res)
 
   const calls = []
+  let served = null
   for await (const line of streamLines(res)) {
     let data
     try { data = JSON.parse(line) } catch { continue }
     if (data.error) throw new Error(data.error)
+    if (data.model && !served) {
+      served = data.model
+      yield { type: 'meta', model: served }
+    }
     const msg = data.message
     if (msg?.content) yield { type: 'text', text: msg.content }
     for (const c of msg?.tool_calls || []) {

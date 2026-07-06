@@ -115,6 +115,7 @@ parsed **objects** internally; openai.js stringifies on the way out, parses on t
 { type: 'text', text }                          // streamed content delta
 { type: 'tool_calls', calls: [{id,name,args}] } // once, after stream ends
 { type: 'usage', input, output }                // token counts
+{ type: 'meta', model }                         // once: model id the SERVER says it used
 ```
 Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal`.
 
@@ -147,6 +148,7 @@ Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal
 | tool_end | callId,ok,output(≤4000ch) | status -> done/error, attach output |
 | permission_request | permId,callId,name,args,preview | show modal. preview.kind: 'diff'{path,oldText,newText} \| 'command'{command} \| 'text'{text} |
 | usage | usage{input,output}, context | update badge; context = THIS call's in+out tokens → feeds the context meter (per-mode) |
+| model_info | model | server-reported model id → ✓/⚠ on the header model badge (mismatch = warn) |
 | error | message,cancelled? | push error item |
 | turn_end | | running=false, refresh sessions, close live team item |
 | team_start | size, members[{agentId,role}] | push {kind:'team', live:true} item |
@@ -258,6 +260,11 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
   If safeStorage unavailable (some Linux), keys stay plaintext. NEVER log key values.
 - Chat tab shares the per-session run lock with Agent/Team (one turn per session at a time).
   Dropped files: modern Electron File has no .path — use webUtils.getPathForFile (in preload).
+- Model identity: LLMs routinely CLAIM to be Claude/GPT (training-data echo) — even the
+  user's local qwythos does. Never trust self-reports; the model_info event carries the
+  server-reported id from response metadata (openai: chunk.model, ollama: chunk.model,
+  anthropic: message_start.message.model) and drives the ✓/⚠ badge. modelsMatch() in
+  Chat.jsx compares loosely (case/substring) since servers echo ids with suffixes.
 - Context meter: window size from src/lib/context.js contextWindowFor — EXACT for ollama
   (numCtx), substring-lookup heuristic for cloud (fallback 128k). Used tokens = usage event's
   `context` + streamText.length/4 while streaming. Meter renders in Chat.jsx header.
@@ -280,6 +287,13 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
 5. Update DOCUMENTATION.md + this file + CLAUDE.md + all changelogs.
 
 ## Changelog
+
+### 2026-07-06 · Served-model verification (✓/⚠ on the model badge)
+Providers yield {type:'meta', model} from response metadata; runners forward as
+model_info; header badge shows ✓ when it matches the requested model, yellow ⚠ on
+mismatch, full detail in tooltip. Motivated by models misidentifying themselves as
+Claude — verified live: local qwythos claims "Claude Sonnet" while the wire reports
+richardyoung/qwythos-9b-abliterated:latest.
 
 ### v0.3.1 — 2026-07-06 · Context meter, pull confirmation, live provider models
 - **Context meter** (Claude Code style) in the chat header: usage events now carry

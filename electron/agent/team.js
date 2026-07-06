@@ -151,6 +151,8 @@ export async function runTeamTurn(ctx) {
       if (ev.type === 'text') {
         text += ev.text
         emit({ type: 'text_delta', text: ev.text })
+      } else if (ev.type === 'meta') {
+        emit({ type: 'model_info', model: ev.model })
       } else if (ev.type === 'usage') {
         // The synthesis call is the best context-fill signal for a team turn.
         session.usage.input += ev.input

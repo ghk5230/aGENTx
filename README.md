@@ -203,6 +203,7 @@ is for folders you can afford to break.
 | Agent chats but never creates files | Your model can't use tools — pull `qwen2.5-coder:7b` and use that |
 | "this model requires a subscription" | Models ending in `:cloud` need a paid Ollama account — use a local model or a cloud preset instead |
 | Cloud model says 401 / unauthorized | API key is missing or wrong in Settings |
+| The AI claims it's "Claude" or "ChatGPT" | Ignore it — models often copy other AIs' names from their training data. Look at the model name at the top instead: a **✓** there means the provider *confirmed* your chosen model wrote the answer |
 | Replies are slow | Normal for local models on modest PCs — try a smaller model or a cloud provider |
 | Answer got cut off / confused | In Settings → Ollama, raise **Context length** (needs more RAM) |
 

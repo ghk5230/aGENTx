@@ -56,6 +56,8 @@ export async function runChatTurn(ctx) {
       if (ev.type === 'text') {
         text += ev.text
         emit({ type: 'text_delta', text: ev.text })
+      } else if (ev.type === 'meta') {
+        emit({ type: 'model_info', model: ev.model })
       } else if (ev.type === 'usage') {
         session.chatUsage.input += ev.input
         session.chatUsage.output += ev.output
