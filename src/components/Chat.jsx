@@ -1,0 +1,188 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { renderMarkdown } from '../lib/markdown.js'
+import { ChevronIcon, FolderIcon, UsersIcon } from './Icons.jsx'
+
+function Markdown({ text }) {
+  const html = useMemo(() => renderMarkdown(text), [text])
+  return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+function summarizeArgs(name, args = {}) {
+  switch (name) {
+    case 'read_file':
+    case 'write_file':
+    case 'edit_file': return args.path || ''
+    case 'list_dir': return args.path || '.'
+    case 'glob': return args.pattern || ''
+    case 'grep': return args.pattern || ''
+    case 'run_command': return (args.command || '').slice(0, 80)
+    default: return ''
+  }
+}
+
+function ToolCard({ item }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={`tool-card ${item.status}`}>
+      <button className="tool-head" onClick={() => setOpen(!open)}>
+        <span className={`status-dot ${item.status}`} />
+        <span className="tool-name">{item.name}</span>
+        <span className="tool-summary">{summarizeArgs(item.name, item.args)}</span>
+        <ChevronIcon size={13} open={open} />
+      </button>
+      {open && (
+        <div className="tool-body">
+          <pre className="tool-args">{JSON.stringify(item.args, null, 2)}</pre>
+          {item.output != null && <pre className="tool-output">{item.output}</pre>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TeamCard({ item }) {
+  const [openIdx, setOpenIdx] = useState(null)
+  const finished = item.members.filter((m) => m.status === 'done' || m.status === 'error').length
+  const open = openIdx != null ? item.members[openIdx] : null
+  return (
+    <div className="team-card">
+      <div className="team-head">
+        <UsersIcon size={14} />
+        <span className="team-title">Agent Team</span>
+        <span className="team-progress">
+          {finished}/{item.members.length} reports
+          {item.synthesizing ? ' · team lead is synthesizing…' : ''}
+        </span>
+      </div>
+      <div className="team-grid">
+        {item.members.map((m, i) => (
+          <button
+            key={m.agentId || i}
+            className={`team-member ${m.status} ${openIdx === i ? 'open' : ''}`}
+            disabled={!m.report}
+            title={m.report ? 'Show report' : 'Working…'}
+            onClick={() => setOpenIdx(openIdx === i ? null : i)}
+          >
+            <span className={`status-dot ${m.status}`} />
+            <span className="team-role">{m.role}</span>
+            {m.tools > 0 && <span className="team-tools">{m.tools} lookups</span>}
+          </button>
+        ))}
+      </div>
+      {open?.report && (
+        <div className="team-report">
+          <div className="team-report-title">{open.role}’s report</div>
+          <Markdown text={open.report} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+const fmtSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`)
+
+function AttachmentChips({ attachments }) {
+  if (!attachments?.length) return null
+  return (
+    <div className="att-row">
+      {attachments.map((a, i) => (
+        <span key={a.id || i} className={`att-chip ${a.error ? 'error' : ''}`} title={a.error || a.name}>
+          {a.name} <em>{fmtSize(a.size)}</em>
+          {a.truncated && <em className="att-flag">truncated</em>}
+          {a.error && <em className="att-flag bad">failed</em>}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export default function Chat({
+  session, tab, onTab, items, chatItems, streamText, turnMode,
+  running, usage, chatUsage, onChangeFolder,
+}) {
+  const scrollRef = useRef(null)
+  const stickToBottom = useRef(true)
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
+  }, [items, chatItems, streamText, tab])
+
+  const onScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+  }
+
+  const activeUsage = tab === 'chat' ? chatUsage : usage
+  const tokens = activeUsage.input + activeUsage.output
+  const showStream = streamText && turnMode === tab
+  const showThinking = running && !streamText && turnMode === tab
+  const list = tab === 'chat' ? chatItems : items
+
+  return (
+    <div className="chat">
+      <header className="chat-header">
+        <div className="chat-title">{session.title}</div>
+        <div className="seg" role="tablist">
+          <button className={tab === 'agent' ? 'active' : ''} onClick={() => onTab('agent')}>Agent</button>
+          <button className={tab === 'chat' ? 'active' : ''} onClick={() => onTab('chat')}>Chat</button>
+        </div>
+        <div className="chat-header-right">
+          {tokens > 0 && (
+            <span className="usage-badge" title={`${tab}: ${activeUsage.input.toLocaleString()} in / ${activeUsage.output.toLocaleString()} out`}>
+              {tab} · {tokens.toLocaleString()} tok
+            </span>
+          )}
+          <button className="cwd-chip" title="Change working directory" onClick={onChangeFolder}>
+            <FolderIcon size={13} />
+            <span>{session.cwd}</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="messages" ref={scrollRef} onScroll={onScroll}>
+        {list.length === 0 && !showStream && (
+          tab === 'agent' ? (
+            <div className="chat-empty">
+              <div className="chat-empty-title">What are we building?</div>
+              <div className="chat-empty-sub">
+                Ask me to explore this project, fix a bug, add a feature, or run commands.
+                I’ll ask before I change anything.
+              </div>
+            </div>
+          ) : (
+            <div className="chat-empty">
+              <div className="chat-empty-title">Just chatting</div>
+              <div className="chat-empty-sub">
+                A regular chatbot — no tools, no file changes, no commands. Attach files
+                (button or drag &amp; drop) to ask questions about them. Switch to the
+                Agent tab when you want work done.
+              </div>
+            </div>
+          )
+        )}
+        {list.map((item, i) => {
+          if (item.kind === 'user') return (
+            <div key={i} className="msg user">
+              <AttachmentChips attachments={item.attachments} />
+              {item.text && <Markdown text={item.text} />}
+            </div>
+          )
+          if (item.kind === 'assistant') return <div key={i} className="msg assistant"><Markdown text={item.text} /></div>
+          if (item.kind === 'tool') return <ToolCard key={item.callId || i} item={item} />
+          if (item.kind === 'team') return <TeamCard key={i} item={item} />
+          if (item.kind === 'error') return <div key={i} className="msg error-msg">{item.text}</div>
+          return null
+        })}
+        {showStream && (
+          <div className="msg assistant streaming">
+            <Markdown text={streamText} />
+            <span className="caret" />
+          </div>
+        )}
+        {showThinking && <div className="thinking"><span /><span /><span /></div>}
+      </div>
+    </div>
+  )
+}
