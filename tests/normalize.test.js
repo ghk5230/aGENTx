@@ -26,6 +26,34 @@ describe('normalizeSettings', () => {
   it('stamps the schema version', () => {
     expect(normalizeSettings({}).schemaVersion).toBe(2)
   })
+
+  it('migrates legacy flat openaiCompat into a Default profile', () => {
+    const s = normalizeSettings({ openaiCompat: { baseUrl: 'https://x.ai/v1', apiKey: 'k', model: 'm' } })
+    expect(s.compatProfiles).toHaveLength(1)
+    expect(s.compatProfiles[0]).toMatchObject({ name: 'Default', baseUrl: 'https://x.ai/v1', apiKey: 'k', model: 'm' })
+    expect(s.activeCompatProfile).toBe(s.compatProfiles[0].id)
+  })
+
+  it('derives openaiCompat from the ACTIVE profile', () => {
+    const s = normalizeSettings({
+      compatProfiles: [
+        { id: 'a', name: 'NIM', baseUrl: 'https://nim/v1', apiKey: 'k1', model: 'm1' },
+        { id: 'b', name: 'OpenRouter', baseUrl: 'https://or/v1', apiKey: 'k2', model: 'm2' },
+      ],
+      activeCompatProfile: 'b',
+    })
+    expect(s.openaiCompat).toEqual({ baseUrl: 'https://or/v1', apiKey: 'k2', model: 'm2' })
+  })
+
+  it('falls back to the first profile when the active id is unknown, and drops malformed profiles', () => {
+    const s = normalizeSettings({
+      compatProfiles: [{ id: 'a', name: 'A', baseUrl: 'https://a/v1', apiKey: '', model: '' }, { noId: true }, 'junk'],
+      activeCompatProfile: 'ghost',
+    })
+    expect(s.compatProfiles).toHaveLength(1)
+    expect(s.activeCompatProfile).toBe('a')
+    expect(s.openaiCompat.baseUrl).toBe('https://a/v1')
+  })
 })
 
 describe('normalizeSession', () => {
@@ -74,5 +102,13 @@ describe('normalizeSession', () => {
     expect(normalizeSession(minimal).lastContext).toEqual({ agent: 0, chat: 0 })
     const s = normalizeSession({ ...minimal, lastContext: { agent: 12345, chat: 'bad' } })
     expect(s.lastContext).toEqual({ agent: 12345, chat: 0 })
+  })
+
+  it('keeps valid checkpoints and drops malformed ones', () => {
+    const good = { ts: 1, turn: 2, path: 'E:\\x\\f.txt', prev: 'old' }
+    const created = { ts: 1, turn: 2, path: 'E:\\x\\new.txt', prev: null }
+    const s = normalizeSession({ ...minimal, checkpoints: [good, created, { path: 42 }, 'junk', { turn: 'x', path: 'p', prev: 'v' }] })
+    expect(s.checkpoints).toEqual([good, created])
+    expect(normalizeSession(minimal).checkpoints).toEqual([])
   })
 })

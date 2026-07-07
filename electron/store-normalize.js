@@ -24,6 +24,36 @@ const clamp = (v, min, max) => Math.min(Math.max(v, min), max)
 export function normalizeSettings(raw) {
   const r = raw && typeof raw === 'object' ? raw : {}
   const d = DEFAULT_SETTINGS
+
+  // Named OpenAI-compatible profiles. Legacy settings (flat openaiCompat only)
+  // are migrated into a single "Default" profile. settings.openaiCompat is then
+  // ALWAYS derived from the active profile — the backend reads only openaiCompat,
+  // so provider code never needs to know profiles exist.
+  let compatProfiles = Array.isArray(r.compatProfiles)
+    ? r.compatProfiles
+        .filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && p.id)
+        .map((p) => ({
+          id: p.id,
+          name: str(p.name, 'Unnamed') || 'Unnamed',
+          baseUrl: str(p.baseUrl, d.openaiCompat.baseUrl) || d.openaiCompat.baseUrl,
+          apiKey: str(p.apiKey),
+          model: str(p.model),
+        }))
+    : []
+  if (!compatProfiles.length) {
+    compatProfiles = [{
+      id: 'default',
+      name: 'Default',
+      baseUrl: str(r.openaiCompat?.baseUrl, d.openaiCompat.baseUrl) || d.openaiCompat.baseUrl,
+      apiKey: str(r.openaiCompat?.apiKey),
+      model: str(r.openaiCompat?.model),
+    }]
+  }
+  const activeCompatProfile = compatProfiles.some((p) => p.id === r.activeCompatProfile)
+    ? r.activeCompatProfile
+    : compatProfiles[0].id
+  const active = compatProfiles.find((p) => p.id === activeCompatProfile)
+
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     defaultProvider: PROVIDERS.includes(r.defaultProvider) ? r.defaultProvider : d.defaultProvider,
@@ -35,11 +65,9 @@ export function normalizeSettings(raw) {
       model: str(r.ollama?.model),
       numCtx: clamp(Math.round(num(r.ollama?.numCtx, d.ollama.numCtx)), 1024, 1_048_576),
     },
-    openaiCompat: {
-      baseUrl: str(r.openaiCompat?.baseUrl, d.openaiCompat.baseUrl) || d.openaiCompat.baseUrl,
-      apiKey: str(r.openaiCompat?.apiKey),
-      model: str(r.openaiCompat?.model),
-    },
+    compatProfiles,
+    activeCompatProfile,
+    openaiCompat: { baseUrl: active.baseUrl, apiKey: active.apiKey, model: active.model },
     anthropic: {
       apiKey: str(r.anthropic?.apiKey),
       model: str(r.anthropic?.model, d.anthropic.model) || d.anthropic.model,
@@ -79,5 +107,9 @@ export function normalizeSession(raw) {
     chatUsage: usage(raw.chatUsage),
     lastContext: { agent: num(raw.lastContext?.agent, 0), chat: num(raw.lastContext?.chat, 0) },
     allowRules,
+    checkpoints: Array.isArray(raw.checkpoints)
+      ? raw.checkpoints.filter((c) => c && typeof c.path === 'string' && typeof c.turn === 'number'
+          && (c.prev === null || typeof c.prev === 'string'))
+      : [],
   }
 }

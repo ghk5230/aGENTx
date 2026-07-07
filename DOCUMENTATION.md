@@ -366,14 +366,24 @@ corrupted is set aside as `*.corrupt` rather than crashing the app.
 
 ---
 
-## 9. Roadmap ideas (not yet built)
+## 9. Contributing & roadmap
 
-- Installable `.exe` (electron-builder)
-- Checkpoints / undo for agent edits
-- MCP server support
-- Git-aware features (auto-commit, diff-with-HEAD view)
+aGENTx is preparing to open its source. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+rules (short version: issue before big PRs, all CI gates green, docs updated with every
+change — `npm run docs:check` enforces it). Security reports: [SECURITY.md](SECURITY.md).
+
+**Open milestones — great places to contribute:**
+
+- **MCP (Model Context Protocol) support** — plug external tool servers into the agent
+- **Git awareness** — diff-vs-HEAD view, commit-per-turn, revert integration
+- **Auto-update** — electron-updater wiring once public GitHub releases exist
+- **Virtualized transcript** — smooth performance on very long sessions
+- **Playwright smoke tests** — UI-level tests in CI
 - Cost estimates in currency for paid APIs
 - Multiple parallel agent runs with a queue view
+
+**Already shipped from the original roadmap:** Windows installer (`npm run dist`),
+checkpoints/undo for agent edits, provider profiles, auto-compaction.
 
 ---
 
@@ -399,6 +409,19 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
   reported a different model. Hover for details. Added because language models routinely
   *claim* to be Claude/ChatGPT regardless of what they really are — verified live with a
   local model doing exactly that.
+
+### v0.4.0 — 2026-07-06 · Open-source scaffolding, undo, profiles, auto-compaction, installer
+- **Undo for agent edits**: every file the agent writes/edits is snapshotted first; an
+  "↩ Undo last edits" button in the header restores everything the last turn touched.
+- **Provider profiles**: save separate OpenAI-compatible configs (NVIDIA NIM, OpenRouter,
+  Groq…) and switch in Settings without retyping keys. Keys encrypted per profile.
+- **Auto-compaction**: when the context meter passes 85%, older conversation is
+  automatically summarized into one message so the agent keeps its memory of the work.
+- **Windows installer**: `npm run dist` produces a double-click `aGENTx Setup.exe`.
+- **Project governance**: Apache-2.0 license, contribution guide, security policy,
+  CI on every change, protected main branch, issue/PR templates.
+- Robustness: stalled provider streams now error after 3 minutes instead of hanging;
+  friendly message when a model can't do tool calls.
 
 ### v0.3.1 — 2026-07-06 · Context meter, pull confirmation, live provider models
 - **Live context-window meter** in the header (Claude Code style): percent + bar +

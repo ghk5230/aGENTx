@@ -63,7 +63,28 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
     }
   }
 
-  const preset = PRESETS.find((p) => p.url === s.openaiCompat.baseUrl)
+  // OpenAI-compatible profiles: all fields edit the ACTIVE profile.
+  const profiles = s.compatProfiles || []
+  const activeProfile = profiles.find((p) => p.id === s.activeCompatProfile) || profiles[0]
+  const setProfile = (field, value) => setS((prev) => ({
+    ...prev,
+    compatProfiles: prev.compatProfiles.map((p) => p.id === activeProfile.id ? { ...p, [field]: value } : p),
+  }))
+  const addProfile = () => setS((prev) => {
+    const id = crypto.randomUUID()
+    return {
+      ...prev,
+      compatProfiles: [...prev.compatProfiles, { id, name: 'New profile', baseUrl: 'https://openrouter.ai/api/v1', apiKey: '', model: '' }],
+      activeCompatProfile: id,
+    }
+  })
+  const deleteProfile = () => setS((prev) => {
+    if (prev.compatProfiles.length <= 1) return prev
+    const rest = prev.compatProfiles.filter((p) => p.id !== activeProfile.id)
+    return { ...prev, compatProfiles: rest, activeCompatProfile: rest[0].id }
+  })
+
+  const preset = PRESETS.find((p) => p.url === activeProfile?.baseUrl)
   const pct = pull?.total ? Math.round((pull.completed / pull.total) * 100) : null
 
   return (
@@ -146,20 +167,40 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
 
               <section className="prov-card">
                 <div className="prov-head"><h3>OpenAI-compatible <span className="prov-tag">cloud / local</span></h3></div>
+                <div className="field-row">
+                  <label>Profile
+                    <select value={activeProfile?.id}
+                      onChange={(e) => set('activeCompatProfile', e.target.value)}>
+                      {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </label>
+                  <label>Profile name
+                    <input value={activeProfile?.name || ''} onChange={(e) => setProfile('name', e.target.value)} />
+                  </label>
+                  <button className="btn subtle" style={{ alignSelf: 'flex-end' }} onClick={addProfile}>＋ New</button>
+                  <button className="btn ghost" style={{ alignSelf: 'flex-end' }} onClick={deleteProfile}
+                    disabled={profiles.length <= 1} title={profiles.length <= 1 ? 'At least one profile is required' : 'Delete this profile'}>
+                    Delete
+                  </button>
+                </div>
+                <div className="prov-hint">
+                  Keep separate profiles for NVIDIA NIM, OpenRouter, Groq, LM Studio… and switch
+                  without retyping keys. The selected profile is what the app uses.
+                </div>
                 <label>Preset
                   <select value={preset ? preset.url : 'custom'}
-                    onChange={(e) => { if (e.target.value !== 'custom') set('openaiCompat.baseUrl', e.target.value) }}>
+                    onChange={(e) => { if (e.target.value !== 'custom') setProfile('baseUrl', e.target.value) }}>
                     {PRESETS.map((p) => <option key={p.url} value={p.url}>{p.label}</option>)}
                     <option value="custom">Custom…</option>
                   </select>
                 </label>
-                <label>Base URL<input value={s.openaiCompat.baseUrl} onChange={(e) => set('openaiCompat.baseUrl', e.target.value)} /></label>
+                <label>Base URL<input value={activeProfile?.baseUrl || ''} onChange={(e) => setProfile('baseUrl', e.target.value)} /></label>
                 <div className="field-row">
-                  <label>API key<input type="password" value={s.openaiCompat.apiKey} placeholder="sk-…"
-                    onChange={(e) => set('openaiCompat.apiKey', e.target.value)} /></label>
+                  <label>API key<input type="password" value={activeProfile?.apiKey || ''} placeholder="sk-…"
+                    onChange={(e) => setProfile('apiKey', e.target.value)} /></label>
                   <label>Default model
-                    <input list="settings-compat-models" value={s.openaiCompat.model} placeholder="model id…"
-                      onChange={(e) => set('openaiCompat.model', e.target.value)} />
+                    <input list="settings-compat-models" value={activeProfile?.model || ''} placeholder="model id…"
+                      onChange={(e) => setProfile('model', e.target.value)} />
                     <datalist id="settings-compat-models">
                       {[...new Set([...(compatModels || []).map((m) => m.name), ...(preset?.models || [])])]
                         .map((m) => <option key={m} value={m} />)}

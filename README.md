@@ -189,6 +189,10 @@ Your choices in the popup:
 - **Always allow … this session** — stop asking about this type of action in this conversation.
 - **Deny** — block it; the agent will ask you how to proceed.
 
+**And if something still goes wrong:** the **↩ Undo last edits** button (top right)
+restores every file the agent's most recent turn touched — including deleting files it
+created. The agent's changes are never a one-way door.
+
 You can relax or tighten this in **Settings → Behavior**. The "YOLO" mode (never ask)
 is for folders you can afford to break.
 
@@ -222,5 +226,15 @@ More detail: [DOCUMENTATION.md § Troubleshooting](DOCUMENTATION.md#8-troublesho
 
 ---
 
-*Developers: `npm run dev` gives hot reload. Architecture, protocols, and contribution
-recipes are in [DOCUMENTATION.md](DOCUMENTATION.md) and [CLAUDE.md](CLAUDE.md).*
+## 9. Want to help build this?
+
+Contributions are welcome — read [CONTRIBUTING.md](CONTRIBUTING.md) first (short version:
+open an issue before big changes, keep PRs small, run `npm test` + `npm run docs:check`,
+update the docs with your change). Good starter milestones are listed there, from MCP
+support to UI tests. Security issues: see [SECURITY.md](SECURITY.md).
+
+---
+
+*Developers: `npm run dev` gives hot reload; `npm run dist` builds the Windows installer.
+Architecture, protocols, and contribution recipes are in [DOCUMENTATION.md](DOCUMENTATION.md)
+and [CLAUDE.md](CLAUDE.md).*
