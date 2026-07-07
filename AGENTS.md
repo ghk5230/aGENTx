@@ -25,9 +25,13 @@ modern coding agents.
 npm run dev        # vite dev server + electron with hot reload (VITE_DEV_SERVER_URL)
 npm run build      # vite build -> dist/
 npm start          # build + electron (production mode, loads dist/index.html)
-npm test           # vitest: pure helpers (containment, perms, expansion, normalize)
+npm test           # vitest: pure helpers (containment, perms, expansion, normalize, compact)
 npm run docs:check # docs drift check (changelog versions, sections, tool coverage)
+npm run dist       # electron-builder -> release/ (Windows NSIS installer)
 ```
+
+CI (.github/workflows/ci.yml) runs test+docs:check+build on windows-latest for every
+push/PR; branch protection on main requires that check + 1 review + CODEOWNERS.
 
 Verify changes with `npm run build` + `npm test` + `npm run docs:check` (all must pass) and a
 manual launch. Node ESM everywhere except `preload.cjs` (must stay CJS).
@@ -59,6 +63,8 @@ electron/
     chat.js          runChatTurn(): Chat tab. tools:[] always, no permissions, history in
                      session.chatMessages, usage in session.chatUsage. expandChatContent()
                      (exported, tested) turns attachments into delimited prompt sections.
+    compact.js       PURE: pickCompactionCut (safe user-boundary cut), summaryRequest,
+                     compactedMessage. Used by loop.js maybeCompact (85% trigger).
     tools.js         TOOL_DEFS (JSON-schema), READ_ONLY_TOOLS set, executeTool(),
                      buildPermissionPreview(), resolveSafe (containment), permissionScope +
                      matchesAllowRule (scoped perms). Tools: read_file, write_file, edit_file,
@@ -130,6 +136,7 @@ Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal
 | readChatFiles(paths) | chat:readFiles | read + extract given absolute paths (drag/drop) |
 | getPathForFile(file) | (preload only) | webUtils.getPathForFile — dropped File objects have no .path in modern Electron |
 | cancelTurn(sessionId) | chat:cancel | aborts fetch + denies pending permission |
+| undoLastTurn(sessionId) | chat:undoLastTurn | restores files from the last turn's checkpoints; refuses while running |
 | respondPermission(permId,result) | permission:respond | result: 'allow'\|'allow-always'\|'deny' |
 | listOllamaModels/pullOllamaModel | ollama:models/pull | pull streams 'ollama:pullProgress' events |
 | getOllamaModelsPath() | ollama:modelsPath | OLLAMA_MODELS env → %LOCALAPPDATA%\Ollama\server.log parse → ~/.ollama/models. Shown in the pull confirmation |
@@ -149,6 +156,8 @@ Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal
 | permission_request | permId,callId,name,args,preview | show modal. preview.kind: 'diff'{path,oldText,newText} \| 'command'{command} \| 'text'{text} |
 | usage | usage{input,output}, context | update badge; context = THIS call's in+out tokens → feeds the context meter (per-mode) |
 | model_info | model | server-reported model id → ✓/⚠ on the header model badge (mismatch = warn) |
+| compact_start | | push info item "summarizing older conversation…" |
+| compact_end | dropped \| failed | push info item (success: N messages compacted; failure: continuing with full history) |
 | error | message,cancelled? | push error item |
 | turn_end | | running=false, refresh sessions, close live team item |
 | team_start | size, members[{agentId,role}] | push {kind:'team', live:true} item |
@@ -174,7 +183,10 @@ assistant_message, error, turn_end (no tool_* / team_* / permission events).
   teamEnabled: true,                    // master switch; false hides Team UI + backend ignores {team}
   teamSize: 4,                          // Agent Team members, clamped 2-10
   ollama: { host, model, numCtx },
-  openaiCompat: { baseUrl, apiKey, model },
+  compatProfiles: [{ id, name, baseUrl, apiKey, model }],  // named OpenAI-compatible profiles
+  activeCompatProfile: 'default',       // which profile is live
+  openaiCompat: { baseUrl, apiKey, model },  // DERIVED from active profile by normalize —
+                                             // backend reads ONLY this; UI edits profiles
   anthropic: { apiKey, model } }
 
 // sessions/<id>.json  (schemaVersion 2)
@@ -184,8 +196,10 @@ assistant_message, error, turn_end (no tool_* / team_* / permission events).
   usage: { input, output },           // cumulative AGENT tokens
   chatUsage: { input, output },       // cumulative CHAT tokens
   lastContext: { agent, chat },       // last request's in+out tokens per tab (context meter seed)
-  allowRules: [{ tool, scope }] }     // scoped perms: scope='*'|exact command|lowercased path
+  allowRules: [{ tool, scope }],      // scoped perms: scope='*'|exact command|lowercased path
                                       // (legacy autoAllow:[tool] migrated to scope:'*')
+  checkpoints: [{ ts, turn, path, prev }] }  // pre-edit file snapshots; prev=null => file was
+                                             // created; cap 100 entries, files >1MB skipped
 
 // chat attachment object (in chatMessages[].attachments and IPC results)
 { id, name, mime, size, text, truncated, error? }
@@ -260,6 +274,21 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
   If safeStorage unavailable (some Linux), keys stay plaintext. NEVER log key values.
 - Chat tab shares the per-session run lock with Agent/Team (one turn per session at a time).
   Dropped files: modern Electron File has no .path — use webUtils.getPathForFile (in preload).
+- Compat profiles invariant: settings.openaiCompat is DERIVED from the active profile in
+  normalizeSettings — provider/backend code reads only openaiCompat and must stay that way;
+  the Settings UI edits compatProfiles, never openaiCompat directly. Profile apiKeys are
+  individually safeStorage-encrypted in store.js.
+- Checkpoints/undo: captured in loop.js handleToolCall AFTER permission, BEFORE execution
+  (write_file/edit_file only). chat:undoLastTurn restores the newest turn group in reverse
+  and refuses while a run is active. Renderer refetches session at turn_end for canUndo.
+- Compaction: maybeCompact runs at turn start when lastContext.agent > 85% of window and
+  messages ≥ 10; cut only at a user-message boundary (never splits tool groups); failures
+  are swallowed (best-effort). loop.js imports src/lib/context.js — that module must stay
+  pure (no DOM, no electron) since BOTH processes use it.
+- Packaging: renderer-only deps (react, marked, …) live in devDependencies ON PURPOSE —
+  vite bundles them into dist/, so electron-builder must not pack them. Main-process
+  runtime deps (fast-glob, pdf-parse, mammoth) MUST stay in dependencies.
+- streamLines has a 180s idle-stall guard — a silent provider now errors instead of hanging.
 - Model identity: LLMs routinely CLAIM to be Claude/GPT (training-data echo) — even the
   user's local qwythos does. Never trust self-reports; the model_info event carries the
   server-reported id from response metadata (openai: chunk.model, ollama: chunk.model,
@@ -287,6 +316,24 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
 5. Update DOCUMENTATION.md + this file + CLAUDE.md + all changelogs.
 
 ## Changelog
+
+### v0.4.0 — 2026-07-06 · OSS scaffolding + checkpoints/undo, profiles, auto-compaction, installer
+- **Governance**: Apache-2.0 LICENSE, CONTRIBUTING.md, SECURITY.md, CODEOWNERS,
+  issue/PR templates, dependabot, CI workflow (windows-latest: test+docs:check+build),
+  branch protection on main (1 review + code owners + green CI). Repo still private.
+- **Checkpoints/undo**: pre-edit snapshots per turn (session.checkpoints), undo button
+  in header, chat:undoLastTurn IPC.
+- **Provider profiles**: compatProfiles[] + activeCompatProfile; openaiCompat derived;
+  Settings profile switcher (add/rename/delete); per-profile key encryption.
+- **Auto-compaction**: at >85% context, older conversation summarized into one message
+  (compact.js, safe user-boundary cut); compact_start/compact_end events + info items.
+- **Packaging**: electron-builder NSIS config, `npm run dist` -> release/; renderer deps
+  moved to devDependencies. Auto-update deferred until public releases exist.
+- **Robustness**: 180s stream-stall guard in streamLines; friendly "model can't use
+  tools" error mapping in loop.js.
+- Tests 29→38 (compact + profiles + checkpoints normalization).
+- Deferred to contributor milestones: MCP support, git awareness, auto-update,
+  virtualized transcript, Playwright smoke tests.
 
 ### 2026-07-06 · Served-model verification (✓/⚠ on the model badge)
 Providers yield {type:'meta', model} from response metadata; runners forward as

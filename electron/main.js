@@ -110,6 +110,31 @@ ipcMain.handle('chat:send', (_e, { sessionId, text, team, mode, attachments: att
   return { ok: true }
 })
 
+// Undo every file change made by the most recent agent turn, using the
+// checkpoints captured before each write/edit. Refuses while a turn is running.
+ipcMain.handle('chat:undoLastTurn', async (_e, sessionId) => {
+  if (runs.has(sessionId)) return { error: 'Wait for the current turn to finish (or stop it) before undoing.' }
+  const session = store.loadSession(sessionId)
+  if (!session?.checkpoints?.length) return { error: 'Nothing to undo.' }
+
+  const lastTurn = session.checkpoints[session.checkpoints.length - 1].turn
+  const entries = session.checkpoints.filter((c) => c.turn === lastTurn)
+  const restored = []
+  for (const c of [...entries].reverse()) {
+    try {
+      if (c.prev === null) await fs.unlink(c.path)
+      else await fs.writeFile(c.path, c.prev, 'utf8')
+      restored.push(path.basename(c.path))
+    } catch (err) {
+      return { error: `Failed while restoring ${c.path}: ${err?.message || err}`, restored }
+    }
+  }
+  session.checkpoints = session.checkpoints.filter((c) => c.turn !== lastTurn)
+  session.updatedAt = Date.now()
+  store.saveSession(session)
+  return { restored }
+})
+
 ipcMain.handle('chat:cancel', (_e, sessionId) => {
   runs.get(sessionId)?.controller.abort()
   // Deny any permission prompt that turn is blocked on, so the loop can unwind.

@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('agentx', {
 
   sendMessage: (sessionId, text, opts) => ipcRenderer.invoke('chat:send', { sessionId, text, ...(opts || {}) }),
   cancelTurn: (sessionId) => ipcRenderer.invoke('chat:cancel', sessionId),
+  undoLastTurn: (sessionId) => ipcRenderer.invoke('chat:undoLastTurn', sessionId),
   respondPermission: (permId, result) => ipcRenderer.invoke('permission:respond', { permId, result }),
 
   pickChatFiles: () => ipcRenderer.invoke('chat:pickFiles'),

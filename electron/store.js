@@ -45,10 +45,13 @@ function decryptKey(value) {
 export function loadSettings() {
   let raw = {}
   try { raw = JSON.parse(fs.readFileSync(settingsPath(), 'utf8')) } catch {}
-  const s = normalizeSettings(raw)
-  s.openaiCompat.apiKey = decryptKey(s.openaiCompat.apiKey)
-  s.anthropic.apiKey = decryptKey(s.anthropic.apiKey)
-  return s
+  // Decrypt keys BEFORE normalizing (normalize derives openaiCompat from the active profile).
+  if (raw.openaiCompat) raw.openaiCompat.apiKey = decryptKey(raw.openaiCompat.apiKey)
+  if (raw.anthropic) raw.anthropic.apiKey = decryptKey(raw.anthropic.apiKey)
+  if (Array.isArray(raw.compatProfiles)) {
+    for (const p of raw.compatProfiles) if (p) p.apiKey = decryptKey(p.apiKey)
+  }
+  return normalizeSettings(raw)
 }
 
 export function saveSettings(settings) {
@@ -56,6 +59,7 @@ export function saveSettings(settings) {
   const out = normalizeSettings(settings)
   out.openaiCompat.apiKey = encryptKey(out.openaiCompat.apiKey)
   out.anthropic.apiKey = encryptKey(out.anthropic.apiKey)
+  for (const p of out.compatProfiles) p.apiKey = encryptKey(p.apiKey)
   atomicWrite(settingsPath(), JSON.stringify(out, null, 2))
 }
 
@@ -85,6 +89,7 @@ export function createSession({ cwd }) {
     chatUsage: { input: 0, output: 0 },
     lastContext: { agent: 0, chat: 0 },
     allowRules: [],
+    checkpoints: [],
   }
   saveSession(session)
   return session

@@ -1,0 +1,7 @@
+# Default: everything needs maintainer review
+*                   @ghk5230
+
+# Security-sensitive core — never merged without maintainer review
+/electron/          @ghk5230
+/scripts/           @ghk5230
+/.github/           @ghk5230

@@ -122,7 +122,8 @@ const modelsMatch = (a, b) => {
 
 export default function Chat({
   session, settings, tab, onTab, items, chatItems, streamText, turnMode,
-  running, usage, chatUsage, agentCtx, chatCtx, servedModel, onChangeFolder,
+  running, usage, chatUsage, agentCtx, chatCtx, servedModel,
+  canUndo, onUndo, onChangeFolder,
 }) {
   const scrollRef = useRef(null)
   const stickToBottom = useRef(true)
@@ -181,6 +182,12 @@ export default function Chat({
               {tab} · {tokens.toLocaleString()} tok
             </span>
           )}
+          {tab === 'agent' && canUndo && (
+            <button className="undo-chip" title="Restore every file this turn's agent edits touched to its previous content"
+              onClick={onUndo}>
+              ↩ Undo last edits
+            </button>
+          )}
           <button className="cwd-chip" title="Change working directory" onClick={onChangeFolder}>
             <FolderIcon size={13} />
             <span>{session.cwd}</span>
@@ -220,6 +227,7 @@ export default function Chat({
           if (item.kind === 'tool') return <ToolCard key={item.callId || i} item={item} />
           if (item.kind === 'team') return <TeamCard key={i} item={item} />
           if (item.kind === 'error') return <div key={i} className="msg error-msg">{item.text}</div>
+          if (item.kind === 'info') return <div key={i} className="msg info-msg">{item.text}</div>
           return null
         })}
         {showStream && (

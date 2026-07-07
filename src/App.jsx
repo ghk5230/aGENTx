@@ -164,6 +164,17 @@ export default function App() {
         case 'model_info':
           setServedModel(ev.model)
           break
+        case 'compact_start':
+          setItems((its) => [...its, { kind: 'info', text: 'Context nearly full — summarizing older conversation to free space…' }])
+          break
+        case 'compact_end':
+          setItems((its) => [...its, {
+            kind: 'info',
+            text: ev.failed
+              ? 'Compaction failed — continuing with the full history.'
+              : `✓ Compacted: ${ev.dropped} older messages summarized into one.`,
+          }])
+          break
         case 'permission_request':
           setPermission(ev)
           break
@@ -189,6 +200,10 @@ export default function App() {
           setPermission(null)
           setItems((its) => its.map((it) => it.kind === 'team' && it.live ? { ...it, live: false, synthesizing: false } : it))
           refreshSessions()
+          // Refresh session detail (checkpoints, lastContext) without touching live items.
+          window.agentx.getSession(activeIdRef.current).then((s) => {
+            if (s && s.id === activeIdRef.current) setSession(s)
+          })
           break
       }
     })
@@ -260,6 +275,18 @@ export default function App() {
     setPermission(null)
   }
 
+  async function undoLastTurn() {
+    if (!session || running) return
+    const r = await window.agentx.undoLastTurn(session.id)
+    if (r?.error) {
+      setItems((its) => [...its, { kind: 'error', text: r.error }])
+    } else {
+      setItems((its) => [...its, { kind: 'info', text: `↩ Reverted ${r.restored.length} file(s): ${r.restored.join(', ')}` }])
+      const s = await window.agentx.getSession(session.id)
+      if (s) setSession(s)
+    }
+  }
+
   async function respondPermission(result) {
     if (!permission) return
     await window.agentx.respondPermission(permission.permId, result)
@@ -303,6 +330,8 @@ export default function App() {
                 streamText={streamText} turnMode={turnMode}
                 running={running} usage={usage} chatUsage={chatUsage}
                 agentCtx={agentCtx} chatCtx={chatCtx} servedModel={servedModel}
+                canUndo={!running && (session.checkpoints?.length > 0)}
+                onUndo={undoLastTurn}
                 onChangeFolder={changeFolder}
               />
               <Composer

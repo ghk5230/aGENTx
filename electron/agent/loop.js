@@ -1,5 +1,8 @@
 import os from 'node:os'
-import { TOOL_DEFS, TOOL_NAMES, READ_ONLY_TOOLS, executeTool, buildPermissionPreview, permissionScope, matchesAllowRule } from './tools.js'
+import fs from 'node:fs/promises'
+import { TOOL_DEFS, TOOL_NAMES, READ_ONLY_TOOLS, executeTool, buildPermissionPreview, permissionScope, matchesAllowRule, resolveSafe } from './tools.js'
+import { pickCompactionCut, summaryRequest, compactedMessage } from './compact.js'
+import { contextWindowFor } from '../../src/lib/context.js'
 import * as ollama from '../providers/ollama.js'
 import * as openaiCompat from '../providers/openai.js'
 import * as anthropic from '../providers/anthropic.js'
@@ -40,7 +43,9 @@ export async function runTurn(ctx) {
   }
   const config = settings[CONFIG_KEYS[session.provider]]
   emit({ type: 'turn_start' })
+  const turnId = Date.now() // groups this turn's file checkpoints for undo
   try {
+    await maybeCompact(ctx, provider, config)
     for (let i = 0; i < MAX_ITERATIONS; i++) {
       let text = ''
       let toolCalls = []
@@ -76,7 +81,7 @@ export async function runTurn(ctx) {
 
       for (const call of toolCalls) {
         if (signal.aborted) throw Object.assign(new Error('Cancelled'), { name: 'AbortError' })
-        const result = await handleToolCall(call, ctx)
+        const result = await handleToolCall(call, ctx, turnId)
         session.messages.push({ role: 'tool', toolCallId: call.id, toolName: call.name, content: result.output })
       }
       save()
@@ -87,6 +92,8 @@ export async function runTurn(ctx) {
   } catch (err) {
     if (err?.name === 'AbortError' || signal.aborted) {
       emit({ type: 'error', message: 'Cancelled.', cancelled: true })
+    } else if (/does not support tools/i.test(String(err?.message))) {
+      emit({ type: 'error', message: `The model "${session.model}" can't use tools, which Agent mode requires. Pick a tool-capable model (e.g. qwen2.5-coder, llama3.1) — or use the Chat tab, which needs no tools.` })
     } else {
       emit({ type: 'error', message: String(err?.message || err) })
     }
@@ -97,7 +104,68 @@ export async function runTurn(ctx) {
   }
 }
 
-async function handleToolCall(call, ctx) {
+// Auto-compaction: when the last request filled >85% of the context window,
+// summarize the older conversation into one message before continuing.
+async function maybeCompact(ctx, provider, config) {
+  const { session, settings, emit, signal, save } = ctx
+  const win = contextWindowFor(session, settings)
+  const used = session.lastContext?.agent || 0
+  if (used < win * 0.85 || session.messages.length < 10) return
+
+  const cut = pickCompactionCut(session.messages, 6)
+  if (cut <= 0) return
+  emit({ type: 'compact_start' })
+  try {
+    let summary = ''
+    const gen = provider.chat({
+      messages: [{ role: 'user', content: summaryRequest(session.messages.slice(0, cut)) }],
+      tools: [],
+      model: session.model,
+      system: 'You are a precise summarizer of software work sessions.',
+      config,
+      signal,
+    })
+    for await (const ev of gen) {
+      if (ev.type === 'text') summary += ev.text
+      else if (ev.type === 'usage') {
+        session.usage.input += ev.input
+        session.usage.output += ev.output
+        emit({ type: 'usage', usage: session.usage })
+      }
+    }
+    if (!summary.trim()) throw new Error('empty summary')
+    session.messages = [compactedMessage(summary.trim()), ...session.messages.slice(cut)]
+    session.lastContext = { ...(session.lastContext || {}), agent: 0 }
+    save()
+    emit({ type: 'compact_end', dropped: cut })
+  } catch (err) {
+    if (err?.name === 'AbortError' || signal.aborted) throw err
+    // Compaction is best-effort — a failure must never block the actual turn.
+    emit({ type: 'compact_end', failed: true })
+  }
+}
+
+const CHECKPOINT_MAX_ENTRIES = 100
+const CHECKPOINT_MAX_FILE = 1024 * 1024 // don't snapshot files above 1MB
+
+// Snapshot a file's current content before write_file/edit_file mutates it,
+// so the whole turn can be undone. prev === null means "file didn't exist".
+async function captureCheckpoint(session, call, turnId) {
+  if (call.name !== 'write_file' && call.name !== 'edit_file') return
+  try {
+    const file = resolveSafe(session.cwd, call.args?.path)
+    let prev = null
+    try {
+      const stat = await fs.stat(file)
+      if (stat.size > CHECKPOINT_MAX_FILE) return // too big — skip silently
+      prev = await fs.readFile(file, 'utf8')
+    } catch {} // ENOENT -> new file, prev stays null
+    session.checkpoints = [...(session.checkpoints || []), { ts: Date.now(), turn: turnId, path: file, prev }]
+      .slice(-CHECKPOINT_MAX_ENTRIES)
+  } catch {} // containment failure -> the tool itself will error; nothing to snapshot
+}
+
+async function handleToolCall(call, ctx, turnId) {
   const { session, emit, signal } = ctx
   emit({ type: 'tool_start', callId: call.id, name: call.name, args: call.args })
   if (!TOOL_NAMES.has(call.name)) {
@@ -112,6 +180,8 @@ async function handleToolCall(call, ctx) {
     emit({ type: 'tool_end', callId: call.id, ok: false, output: 'Denied by user' })
     return result
   }
+
+  await captureCheckpoint(session, call, turnId)
 
   let result
   try {
