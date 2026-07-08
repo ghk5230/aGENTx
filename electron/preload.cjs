@@ -31,6 +31,11 @@ contextBridge.exposeInMainWorld('agentx', {
   getOllamaModelsPath: () => ipcRenderer.invoke('ollama:modelsPath'),
   listCompatModels: () => ipcRenderer.invoke('compat:models'),
 
+  scanLocalModels: () => ipcRenderer.invoke('models:quickScan'),
+  deepScanLocalModels: () => ipcRenderer.invoke('models:deepScan'),
+  cancelModelScan: () => ipcRenderer.invoke('models:cancelScan'),
+  onModelScanProgress: on('models:scanProgress'),
+
   listDir: (dirPath) => ipcRenderer.invoke('fs:listDir', dirPath),
   pickFolder: () => ipcRenderer.invoke('dialog:pickFolder'),
 

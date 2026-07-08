@@ -1,11 +1,11 @@
 import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import path from 'node:path'
-import os from 'node:os'
 import fs from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import * as store from './store.js'
 import * as ollama from './providers/ollama.js'
 import * as openaiCompat from './providers/openai.js'
+import * as modelScan from './model-scan.js'
 import { runTurn } from './agent/loop.js'
 import { runTeamTurn } from './agent/team.js'
 import { runChatTurn } from './agent/chat.js'
@@ -166,17 +166,39 @@ ipcMain.handle('ollama:models', async () => {
   }
 })
 
-// Where Ollama stores pulled models: OLLAMA_MODELS env var, else the path the
-// running server logged at startup, else the stock default.
-ipcMain.handle('ollama:modelsPath', async () => {
-  if (process.env.OLLAMA_MODELS) return process.env.OLLAMA_MODELS
+// Where Ollama stores pulled models (detection lives in model-scan.js).
+ipcMain.handle('ollama:modelsPath', () => modelScan.detectOllamaModelsPath())
+
+// ---- local model discovery ----
+let scanController = null
+
+ipcMain.handle('models:quickScan', async () => {
   try {
-    const log = await fs.readFile(path.join(process.env.LOCALAPPDATA || '', 'Ollama', 'server.log'), 'utf8')
-    const m = [...log.matchAll(/OLLAMA_MODELS:(.*?) OLLAMA_[A-Z_]+:/g)].pop()
-    const found = m?.[1]?.replace(/\\\\/g, '\\').trim()
-    if (found) return found
-  } catch {}
-  return path.join(os.homedir(), '.ollama', 'models')
+    return { results: await modelScan.quickScan() }
+  } catch (err) {
+    return { error: String(err?.message || err) }
+  }
+})
+
+ipcMain.handle('models:deepScan', async () => {
+  if (scanController) return { error: 'A scan is already running.' }
+  scanController = new AbortController()
+  try {
+    const results = await modelScan.deepScan({
+      signal: scanController.signal,
+      onProgress: (p) => win?.webContents.send('models:scanProgress', p),
+    })
+    return { results }
+  } catch (err) {
+    return err?.name === 'AbortError' ? { cancelled: true } : { error: String(err?.message || err) }
+  } finally {
+    scanController = null
+  }
+})
+
+ipcMain.handle('models:cancelScan', () => {
+  scanController?.abort()
+  return true
 })
 
 // Live model list from the configured OpenAI-compatible endpoint (/models).

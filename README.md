@@ -96,6 +96,11 @@ When the app opens, click **⚙ Settings** at the bottom-left.
 > You can pull **any** model listed at [ollama.com/library](https://ollama.com/library) —
 > you're never limited to a menu.
 
+**Already have models on your PC?** Settings → **Local models** → *Quick scan* finds
+everything already downloaded (Ollama, LM Studio, GPT4All, Hugging Face) with sizes and
+exact folder paths — or run a *Deep scan* to search every drive. One click sets any
+found Ollama model as your default.
+
 **Alternative path — cloud (smarter, needs internet):**
 
 1. In the **OpenAI-compatible** section, choose a preset:
