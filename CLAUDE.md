@@ -51,6 +51,10 @@ electron/
   attachments.js     Chat-tab file reading in MAIN process: pickAndRead/readMany. Text files
                      direct, PDF via pdf-parse v2 (PDFParse class), DOCX via mammoth (both
                      lazy-imported). 25MB raw refusal, 1MB extracted-text cap per file.
+  model-scan.js      PURE NODE (no electron): local model discovery. quickScan (Ollama
+                     manifests parsed from disk — works with server down; LM Studio,
+                     GPT4All, HF cache) + deepScan (all drives, .gguf/.safetensors ≥50MB,
+                     progress callback + AbortSignal). detectOllamaModelsPath lives here.
   agent/
     loop.js          runTurn(): provider-agnostic agent loop, max 40 iterations.
                      systemPrompt(), checkPermission(), handleToolCall().
@@ -139,6 +143,8 @@ Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal
 | respondPermission(permId,result) | permission:respond | result: 'allow'\|'allow-always'\|'deny' |
 | listOllamaModels/pullOllamaModel | ollama:models/pull | pull streams 'ollama:pullProgress' events |
 | getOllamaModelsPath() | ollama:modelsPath | OLLAMA_MODELS env → %LOCALAPPDATA%\Ollama\server.log parse → ~/.ollama/models. Shown in the pull confirmation |
+| scanLocalModels/deepScanLocalModels/cancelModelScan | models:quickScan/deepScan/cancelScan | deep scan streams 'models:scanProgress' {dirs,found}; single scan at a time |
+| onModelScanProgress(cb) | models:scanProgress | return unsubscribe fn |
 | listCompatModels() | compat:models | live GET {baseUrl}/models with the stored key; {models:[{name}]} or {error} |
 | listDir/pickFolder | fs:listDir, dialog:pickFolder | |
 | onChatEvent(cb), onPullProgress(cb) | chat:event, ollama:pullProgress | return unsubscribe fn |
@@ -315,6 +321,17 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
 5. Update DOCUMENTATION.md + this file + AGENTS.md (if present) + all changelogs.
 
 ## Changelog
+
+### v0.4.1 — 2026-07-07 · Local model scanner
+electron/model-scan.js (pure node, tested): quickScan of known homes (Ollama manifests
+read straight from disk incl. custom OLLAMA_MODELS dir, LM Studio old+new paths, GPT4All,
+HF cache with per-repo size) + deepScan of all drives (.gguf/.safetensors ≥50MB, skip-list,
+symlinks ignored, progress every 500 dirs, AbortSignal cancel). Ollama ':cloud' manifests
+get format 'cloud' (no local weights). New Settings tab "Local models": quick/deep buttons,
+live progress, cancel, results table (name/format/size/source/copyable path), "Set default"
+for local Ollama entries, usage hints for non-Ollama finds (500-row render cap).
+ollama:modelsPath IPC now reuses detectOllamaModelsPath. Tests 38→45. Verified live:
+found qwythos (5.63GB) + 2 cloud stubs in E:\Ollama Models in 5ms.
 
 ### v0.4.0 — 2026-07-06 · OSS scaffolding + checkpoints/undo, profiles, auto-compaction, installer
 - **Governance**: Apache-2.0 LICENSE, CONTRIBUTING.md, SECURITY.md, CODEOWNERS,

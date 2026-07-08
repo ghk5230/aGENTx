@@ -26,6 +26,8 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
   const [pullName, setPullName] = useState('')
   const [pull, setPull] = useState(null) // { name, status, completed, total, error, done }
   const [pullConfirm, setPullConfirm] = useState(null) // { name, path }
+  const [scan, setScan] = useState(null) // { running, progress, results, error, cancelled }
+  const [copiedPath, setCopiedPath] = useState(null)
 
   const set = (path, value) => {
     setS((prev) => {
@@ -40,8 +42,21 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
 
   useEffect(() => {
     const off = window.agentx.onPullProgress((p) => setPull((prev) => ({ ...prev, ...p })))
-    return off
+    const offScan = window.agentx.onModelScanProgress((p) => setScan((prev) => prev?.running ? { ...prev, progress: p } : prev))
+    return () => { off(); offScan() }
   }, [])
+
+  async function runScan(deep) {
+    setScan({ running: deep ? 'deep' : 'quick', results: null })
+    const r = deep ? await window.agentx.deepScanLocalModels() : await window.agentx.scanLocalModels()
+    setScan({ results: r.results || [], error: r.error, cancelled: r.cancelled })
+  }
+
+  async function copyPath(p) {
+    try { await navigator.clipboard.writeText(p) } catch {}
+    setCopiedPath(p)
+    setTimeout(() => setCopiedPath(null), 1500)
+  }
 
   // Step 1: ask for confirmation, showing where the model will be stored on disk.
   async function requestPull() {
@@ -97,6 +112,7 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
         <div className="tabs">
           <button className={tab === 'providers' ? 'active' : ''} onClick={() => setTab('providers')}>Providers</button>
           <button className={tab === 'behavior' ? 'active' : ''} onClick={() => setTab('behavior')}>Behavior</button>
+          <button className={tab === 'local' ? 'active' : ''} onClick={() => setTab('local')}>Local models</button>
         </div>
 
         <div className="modal-body settings-body">
@@ -225,6 +241,78 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
                 </div>
               </section>
             </>
+          )}
+
+          {tab === 'local' && (
+            <section className="prov-card">
+              <h3>Models on this computer</h3>
+              <div className="prov-hint">
+                Find every AI model stored on this PC, wherever it came from. <b>Quick scan</b> checks
+                the usual homes (Ollama's store — even if Ollama isn't running — LM Studio, GPT4All,
+                the Hugging Face cache). <b>Deep scan</b> walks all drives for loose
+                <code>.gguf</code>/<code>.safetensors</code> files over 50 MB — it can take a few
+                minutes and can be cancelled anytime.
+              </div>
+              <div className="field-row">
+                <button className="btn subtle" disabled={!!scan?.running} onClick={() => runScan(false)}>
+                  Quick scan
+                </button>
+                <button className="btn subtle" disabled={!!scan?.running} onClick={() => runScan(true)}>
+                  Deep scan (all drives)
+                </button>
+                {scan?.running === 'deep' && (
+                  <button className="btn ghost" onClick={() => window.agentx.cancelModelScan()}>Cancel</button>
+                )}
+              </div>
+
+              {scan?.running && (
+                <div className="pull-progress">
+                  <span>
+                    {scan.running === 'deep'
+                      ? `Scanning drives… ${scan.progress ? `${scan.progress.dirs.toLocaleString()} folders checked, ${scan.progress.found} model file(s) found` : 'starting…'}`
+                      : 'Checking known model folders…'}
+                  </span>
+                </div>
+              )}
+              {scan?.error && <span className="bad">✗ {scan.error}</span>}
+              {scan?.cancelled && <span className="prov-hint">Scan cancelled.</span>}
+
+              {scan?.results && (
+                <>
+                  <div className="prov-hint">
+                    <b>{scan.results.length}</b> model(s), {(scan.results.reduce((n, r) => n + r.size, 0) / 1e9).toFixed(1)} GB total.
+                    Click a path to copy it.
+                  </div>
+                  <div className="scan-table">
+                    {scan.results.slice(0, 500).map((r, i) => (
+                      <div key={i} className="scan-row">
+                        <span className="scan-name" title={r.name}>{r.name}</span>
+                        <span className="scan-fmt">{r.format}</span>
+                        <span className="scan-size">{(r.size / 1e9).toFixed(2)} GB</span>
+                        <span className="scan-src">{r.source}</span>
+                        <button className="scan-path" title={`Click to copy:\n${r.path}`} onClick={() => copyPath(r.path)}>
+                          {copiedPath === r.path ? '✓ copied' : r.path}
+                        </button>
+                        {r.source === 'Ollama' && !r.name.endsWith(':cloud') && (
+                          <button className="btn subtle scan-use" title="Use as the default Ollama model"
+                            onClick={() => set('ollama.model', r.name)}>
+                            {s.ollama.model === r.name ? '✓ default' : 'Set default'}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {scan.results.some((r) => r.source !== 'Ollama') && (
+                    <div className="prov-hint">
+                      Using non-Ollama models: <code>.gguf</code> files can be served by LM Studio
+                      (add it as an OpenAI-compatible profile) or imported into Ollama with
+                      <code>ollama create</code>. Hugging Face cache entries need a
+                      transformers-based runtime.
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
           )}
 
           {tab === 'behavior' && (

@@ -339,6 +339,10 @@ prompts. It's for questions, explanations, and analyzing documents you attach.
 | Settings (incl. API keys) | `%APPDATA%\agentx\agentx-data\settings.json` |
 | Sessions & history | `%APPDATA%\agentx\agentx-data\sessions\*.json` |
 
+> Wondering where your **models** live, or what's eating your disk? **Settings →
+> Local models → Quick scan** lists every model on the machine with its exact path
+> and size — even models Ollama has forgotten to mention.
+
 **API keys are encrypted at rest** using the OS keychain (Windows DPAPI via Electron
 safeStorage) when available, and sent only to the provider you configured. If the OS
 can't provide encryption, keys fall back to plain text and this is noted. Settings and
@@ -409,6 +413,17 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
   reported a different model. Hover for details. Added because language models routinely
   *claim* to be Claude/ChatGPT regardless of what they really are — verified live with a
   local model doing exactly that.
+
+### v0.4.1 — 2026-07-07 · Local model scanner
+- New **Settings → Local models** tab finds every AI model stored on your PC and shows
+  its size, origin, and full path (click to copy).
+- **Quick scan** (instant): Ollama's store — read directly from disk, so it works even
+  when Ollama isn't running — plus LM Studio, GPT4All, and the Hugging Face cache.
+- **Deep scan**: walks all drives for loose `.gguf`/`.safetensors` files over 50 MB,
+  with live progress and a cancel button.
+- One-click **Set default** for any local Ollama model; `:cloud` entries are labeled
+  (they live on Ollama's servers, not your disk); hints explain how to use GGUF files
+  found outside Ollama.
 
 ### v0.4.0 — 2026-07-06 · Open-source scaffolding, undo, profiles, auto-compaction, installer
 - **Undo for agent edits**: every file the agent writes/edits is snapshotted first; an
