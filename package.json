@@ -51,14 +51,14 @@
     "concurrently": "^10.0.3",
     "cross-env": "^10.1.0",
     "diff": "^9.0.0",
-    "dompurify": "^3.4.11",
-    "electron": "^43.0.0",
+    "dompurify": "^3.4.12",
+    "electron": "^43.1.1",
     "electron-builder": "^26.15.3",
     "highlight.js": "^11.11.1",
-    "marked": "^18.0.5",
+    "marked": "^18.0.7",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "vite": "^8.1.3",
+    "vite": "^8.1.5",
     "vitest": "^4.1.10",
     "wait-on": "^9.0.10"
   }
