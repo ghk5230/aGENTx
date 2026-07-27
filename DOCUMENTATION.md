@@ -439,6 +439,12 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
   command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
   hour). Raise it if you run long builds or test suites.
+- **The sessions list is organized.** Sessions are grouped under **Today**, **Yesterday**,
+  **Previous 7 days**, **Previous 30 days** and **Older**, with the headings staying put as
+  you scroll. Every session now shows which **project folder** it belongs to, so sessions
+  from different projects are no longer indistinguishable. The header shows a total count,
+  and once you have six or more sessions a filter box appears that searches both session
+  names and folder paths.
 
 ### v0.4.1 — 2026-07-07 · Local model scanner
 - New **Settings → Local models** tab finds every AI model stored on your PC and shows

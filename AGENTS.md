@@ -91,12 +91,17 @@ src/
   styles.css         entire design system (CSS vars in :root).
   lib/markdown.js    marked v18 + DOMPurify + highlight.js. NOTE: marked v13+ renderer
                      receives token OBJECT: code({text, lang}).
+  lib/sessions.js    PURE (tested): sidebar list organization. bucketFor/groupSessions
+                     (local-midnight date buckets, BUCKET_ORDER), filterSessions
+                     (title OR cwd substring), folderName (last path segment).
   components/
     Icons.jsx        inline SVG icon set.
     Skeleton.jsx     Skeleton (one shimmer block) + SkeletonLines (paragraph stand-in).
                      The ONLY loading-placeholder primitive — no spinners anywhere.
-    Sidebar.jsx      sessions list (skeleton while loading) + lazy FileTree
-                     (fs:listDir per expand, skeleton rows on first read of a dir).
+    Sidebar.jsx      sessions grouped into date buckets via lib/sessions.js (sticky
+                     bucket headers, per-row project-folder label, count chip, filter
+                     box shown only at >=6 sessions), skeleton while loading, + lazy
+                     FileTree (fs:listDir per expand, skeleton rows on first read).
     Chat.jsx         header (model badge, usage, tabs), transcript, Markdown,
                      ToolCard (status dot + collapse).
     Composer.jsx     textarea, provider select, model popup with curated presets
@@ -349,6 +354,12 @@ unchecked milestone there.
   rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
   clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
   `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
+- **Sidebar sessions organization** (not a plan milestone — user request) — new pure
+  `src/lib/sessions.js`. The flat list is grouped into local-midnight date buckets with
+  sticky headers, each row gains a project-folder label (sessions from different
+  workspaces were previously indistinguishable), the header gains a count chip, and a
+  filter box (title OR path) appears at ≥6 sessions. List max-height 260px → 38vh.
+  Tests 59 → 73.
 
 ### v0.4.2 — 2026-07-27 · Skeleton loaders, flattened visual chrome
 New src/components/Skeleton.jsx (Skeleton, SkeletonLines) replaces every ad-hoc loading
