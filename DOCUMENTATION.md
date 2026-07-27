@@ -414,6 +414,22 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
   *claim* to be Claude/ChatGPT regardless of what they really are — verified live with a
   local model doing exactly that.
 
+### v0.4.2 — 2026-07-27 · Skeleton loaders, flattened visual chrome
+- **Skeleton loaders** everywhere the app waits on something: the reply area while the
+  model composes its first words, folders in the file tree while their contents are read,
+  the sessions list at startup, and the local-model scan results. Each placeholder is
+  shaped like the content it stands in for, so the layout doesn't jump when data lands.
+  Two spots that previously showed *nothing at all* (expanding a folder) or the wrong
+  thing ("No sessions yet" flashing before sessions loaded) are now honest about loading.
+  The shimmer is disabled automatically if your system is set to reduce motion.
+- **Calmer visuals**: gradients replaced with a single flat accent colour, the floating
+  blurred orb removed from the welcome screen, the sparkle app icon replaced with a
+  terminal glyph, and decorative hover-lifts dropped.
+- **Plainer wording**: emoji and arrow glyphs (✓/✗/⚠/↩/↻) removed from labels and status
+  text. Model verification still shows at a glance — it's now a small green dot when the
+  server confirms your model, yellow when it reports a different one.
+- No change to how the agent behaves; only how it looks and what it says.
+
 ### v0.4.1 — 2026-07-07 · Local model scanner
 - New **Settings → Local models** tab finds every AI model stored on your PC and shows
   its size, origin, and full path (click to copy).

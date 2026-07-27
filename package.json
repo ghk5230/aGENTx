@@ -1,7 +1,7 @@
 {
   "name": "agentx",
   "productName": "aGENTx",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Desktop coding agent with local (Ollama) and cloud LLM support",
   "author": "Harikrishnan G <ghk5230@gmail.com>",
   "license": "Apache-2.0",

@@ -113,10 +113,10 @@ function ModelMenu({ session, settings, models, compatModels, onPick, onClose, o
         )}
       </div>
       {isOllama && (
-        <button className="model-menu-refresh" onClick={onRefresh}>↻ Refresh installed models</button>
+        <button className="model-menu-refresh" onClick={onRefresh}>Refresh installed models</button>
       )}
       {isCompat && (
-        <button className="model-menu-refresh" onClick={onRefreshCompat}>↻ Refresh from provider</button>
+        <button className="model-menu-refresh" onClick={onRefreshCompat}>Refresh from provider</button>
       )}
     </div>
   )

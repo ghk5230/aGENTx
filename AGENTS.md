@@ -89,7 +89,10 @@ src/
                      receives token OBJECT: code({text, lang}).
   components/
     Icons.jsx        inline SVG icon set.
-    Sidebar.jsx      sessions list + lazy FileTree (fs:listDir per expand).
+    Skeleton.jsx     Skeleton (one shimmer block) + SkeletonLines (paragraph stand-in).
+                     The ONLY loading-placeholder primitive — no spinners anywhere.
+    Sidebar.jsx      sessions list (skeleton while loading) + lazy FileTree
+                     (fs:listDir per expand, skeleton rows on first read of a dir).
     Chat.jsx         header (model badge, usage, tabs), transcript, Markdown,
                      ToolCard (status dot + collapse).
     Composer.jsx     textarea, provider select, model popup with curated presets
@@ -322,6 +325,21 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
 5. Update DOCUMENTATION.md + this file + CLAUDE.md + all changelogs.
 
 ## Changelog
+
+### v0.4.2 — 2026-07-27 · Skeleton loaders, flattened visual chrome
+New src/components/Skeleton.jsx (Skeleton, SkeletonLines) replaces every ad-hoc loading
+affordance. Wired into: chat waiting for the first token (was three bouncing dots),
+file-tree directory expansion (was a blank gap — no state at all), sessions list (was a
+"No sessions yet" flash before the first load resolved), model-scan results (was a text
+line). Placeholders reuse the real row metrics/grid so nothing shifts on arrival; shimmer
+respects prefers-reduced-motion. Sidebar gained a `sessionsLoading` prop.
+Visual de-cluttering: removed `--grad` (all 9 usages now flat `--accent`), the blurred
+floating welcome orb + `@keyframes float`, gradient-clipped text on the logo and chat empty
+state, the hover-lift on primary buttons, and the purple gradient user bubble. SparkIcon
+(sparkle) → TerminalIcon. Emoji/glyph chrome removed from UI strings; served-model
+verification now renders as a green/yellow `.model-dot` instead of ✓/⚠ prefixes (same
+signal, tooltip unchanged in meaning). Empty-state and status copy rewritten out of
+first-person assistant voice. No behavior, IPC, or schema changes; 45 tests still pass.
 
 ### v0.4.1 — 2026-07-07 · Local model scanner
 electron/model-scan.js (pure node, tested): quickScan of known homes (Ollama manifests

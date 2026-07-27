@@ -1,5 +1,18 @@
 import { useEffect, useState } from 'react'
 import { XIcon, DownloadIcon } from './Icons.jsx'
+import { Skeleton } from './Skeleton.jsx'
+
+// Placeholder rows in the real table grid, so results don't shift the layout on arrival.
+const ScanSkeleton = ({ rows = 5 }) =>
+  Array.from({ length: rows }, (_, i) => (
+    <div key={i} className="scan-row">
+      <Skeleton w={`${58 + ((i * 17) % 36)}%`} h={10} />
+      <Skeleton w={36} h={10} />
+      <Skeleton w={42} h={10} />
+      <Skeleton w={54} h={10} />
+      <Skeleton w={`${52 + ((i * 23) % 40)}%`} h={10} />
+    </div>
+  ))
 
 const PRESETS = [
   { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1', hint: 'Hundreds of open + frontier models, some free. Model e.g. deepseek/deepseek-chat-v3',
@@ -170,8 +183,8 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
                   )}
                   {pull && (
                     <div className="pull-progress">
-                      {pull.error ? <span className="bad">✗ {pull.error}</span>
-                        : pull.done ? <span className="good">✓ {pull.name} pulled successfully</span>
+                      {pull.error ? <span className="bad">{pull.error}</span>
+                        : pull.done ? <span className="good">{pull.name} pulled</span>
                         : <>
                             <span>{pull.status}{pct != null ? ` — ${pct}%` : ''}</span>
                             {pct != null && <div className="bar"><div style={{ width: `${pct}%` }} /></div>}
@@ -247,11 +260,10 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
             <section className="prov-card">
               <h3>Models on this computer</h3>
               <div className="prov-hint">
-                Find every AI model stored on this PC, wherever it came from. <b>Quick scan</b> checks
-                the usual homes (Ollama's store — even if Ollama isn't running — LM Studio, GPT4All,
-                the Hugging Face cache). <b>Deep scan</b> walks all drives for loose
-                <code>.gguf</code>/<code>.safetensors</code> files over 50 MB — it can take a few
-                minutes and can be cancelled anytime.
+                <b>Quick scan</b> checks the usual homes — Ollama's store (even with Ollama stopped),
+                LM Studio, GPT4All, the Hugging Face cache. <b>Deep scan</b> walks all drives for
+                loose <code>.gguf</code>/<code>.safetensors</code> files over 50 MB; it takes a few
+                minutes and can be cancelled.
               </div>
               <div className="field-row">
                 <button className="btn subtle" disabled={!!scan?.running} onClick={() => runScan(false)}>
@@ -266,15 +278,18 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
               </div>
 
               {scan?.running && (
-                <div className="pull-progress">
-                  <span>
+                <>
+                  <div className="scan-status">
                     {scan.running === 'deep'
-                      ? `Scanning drives… ${scan.progress ? `${scan.progress.dirs.toLocaleString()} folders checked, ${scan.progress.found} model file(s) found` : 'starting…'}`
-                      : 'Checking known model folders…'}
-                  </span>
-                </div>
+                      ? scan.progress
+                        ? `${scan.progress.dirs.toLocaleString()} folders checked · ${scan.progress.found} found`
+                        : 'Starting drive scan'
+                      : 'Checking known model folders'}
+                  </div>
+                  <div className="scan-table"><ScanSkeleton /></div>
+                </>
               )}
-              {scan?.error && <span className="bad">✗ {scan.error}</span>}
+              {scan?.error && <span className="bad">{scan.error}</span>}
               {scan?.cancelled && <span className="prov-hint">Scan cancelled.</span>}
 
               {scan?.results && (
@@ -291,12 +306,12 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
                         <span className="scan-size">{(r.size / 1e9).toFixed(2)} GB</span>
                         <span className="scan-src">{r.source}</span>
                         <button className="scan-path" title={`Click to copy:\n${r.path}`} onClick={() => copyPath(r.path)}>
-                          {copiedPath === r.path ? '✓ copied' : r.path}
+                          {copiedPath === r.path ? 'Copied' : r.path}
                         </button>
                         {r.source === 'Ollama' && !r.name.endsWith(':cloud') && (
                           <button className="btn subtle scan-use" title="Use as the default Ollama model"
                             onClick={() => set('ollama.model', r.name)}>
-                            {s.ollama.model === r.name ? '✓ default' : 'Set default'}
+                            {s.ollama.model === r.name ? 'Default' : 'Set default'}
                           </button>
                         )}
                       </div>

@@ -4,7 +4,7 @@ import Chat from './components/Chat.jsx'
 import Composer from './components/Composer.jsx'
 import PermissionModal from './components/PermissionModal.jsx'
 import SettingsModal from './components/SettingsModal.jsx'
-import { SparkIcon, FolderIcon } from './components/Icons.jsx'
+import { TerminalIcon, FolderIcon } from './components/Icons.jsx'
 
 function itemsFromMessages(messages) {
   const items = []
@@ -46,6 +46,7 @@ function chatItemsFromMessages(chatMessages) {
 export default function App() {
   const [settings, setSettings] = useState(null)
   const [sessions, setSessions] = useState([])
+  const [sessionsLoading, setSessionsLoading] = useState(true)
   const [session, setSession] = useState(null)
   const [tab, setTab] = useState('agent')
   const [items, setItems] = useState([])
@@ -72,6 +73,7 @@ export default function App() {
 
   const refreshSessions = useCallback(async () => {
     setSessions(await window.agentx.listSessions())
+    setSessionsLoading(false)
   }, [])
 
   const refreshOllamaModels = useCallback(async () => {
@@ -165,14 +167,14 @@ export default function App() {
           setServedModel(ev.model)
           break
         case 'compact_start':
-          setItems((its) => [...its, { kind: 'info', text: 'Context nearly full — summarizing older conversation to free space…' }])
+          setItems((its) => [...its, { kind: 'info', text: 'Context nearly full — summarizing older messages.' }])
           break
         case 'compact_end':
           setItems((its) => [...its, {
             kind: 'info',
             text: ev.failed
               ? 'Compaction failed — continuing with the full history.'
-              : `✓ Compacted: ${ev.dropped} older messages summarized into one.`,
+              : `Compacted ${ev.dropped} older messages into one summary.`,
           }])
           break
         case 'permission_request':
@@ -281,7 +283,7 @@ export default function App() {
     if (r?.error) {
       setItems((its) => [...its, { kind: 'error', text: r.error }])
     } else {
-      setItems((its) => [...its, { kind: 'info', text: `↩ Reverted ${r.restored.length} file(s): ${r.restored.join(', ')}` }])
+      setItems((its) => [...its, { kind: 'info', text: `Reverted ${r.restored.length} file(s): ${r.restored.join(', ')}` }])
       const s = await window.agentx.getSession(session.id)
       if (s) setSession(s)
     }
@@ -306,12 +308,13 @@ export default function App() {
   return (
     <div className="app">
       <div className="titlebar">
-        <div className="logo"><SparkIcon size={15} /> aGENT<span className="logo-x">x</span></div>
+        <div className="logo"><TerminalIcon size={15} /> aGENT<span className="logo-x">x</span></div>
         {session && <div className="titlebar-session">{session.title}</div>}
       </div>
       <div className="body">
         <Sidebar
           sessions={sessions}
+          sessionsLoading={sessionsLoading}
           activeId={session?.id}
           cwd={session?.cwd}
           permissionMode={settings.permissionMode}
@@ -345,14 +348,13 @@ export default function App() {
             </>
           ) : (
             <div className="welcome">
-              <div className="welcome-orb" />
               <h1>aGENT<span className="logo-x">x</span></h1>
-              <p>Your coding agent — local models through Ollama, or any cloud model with an API key.</p>
+              <p>A coding agent for local models through Ollama, or any cloud model with an API key.</p>
               <button className="btn primary big" onClick={newSession}>
                 <FolderIcon size={16} /> Open a project folder
               </button>
               <p className="welcome-hint">
-                Tip: configure providers in Settings — pull any Ollama model by name, or point the
+                Providers are configured in Settings: pull any Ollama model by name, or point the
                 OpenAI-compatible provider at NVIDIA NIM, OpenRouter, Groq or LM Studio.
               </p>
             </div>

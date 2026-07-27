@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderMarkdown } from '../lib/markdown.js'
 import { contextWindowFor, fmtK } from '../lib/context.js'
 import { ChevronIcon, FolderIcon, UsersIcon } from './Icons.jsx'
+import { SkeletonLines } from './Skeleton.jsx'
 
 function Markdown({ text }) {
   const html = useMemo(() => renderMarkdown(text), [text])
@@ -61,7 +62,7 @@ function TeamCard({ item }) {
             key={m.agentId || i}
             className={`team-member ${m.status} ${openIdx === i ? 'open' : ''}`}
             disabled={!m.report}
-            title={m.report ? 'Show report' : 'Working…'}
+            title={m.report ? 'Show report' : 'No report yet'}
             onClick={() => setOpenIdx(openIdx === i ? null : i)}
           >
             <span className={`status-dot ${m.status}`} />
@@ -168,13 +169,15 @@ export default function Chat({
               (servedModel
                 ? `\nServer reports it used: ${servedModel}` +
                   (modelsMatch(servedModel, session.model)
-                    ? '\n✓ Verified — the response metadata confirms this model served your request.'
-                    : '\n⚠ MISMATCH — the server used a different model than requested!')
-                : '\n(no response yet this app run — send a message to verify)')
+                    ? '\nVerified: the response metadata confirms this model served the request.'
+                    : '\nMismatch: the server used a different model than requested.')
+                : '\nNot yet verified — send a message to check.')
             }
           >
-            {servedModel && (modelsMatch(servedModel, session.model) ? '✓ ' : '⚠ ')}
-            {session.model || 'no model'}
+            {servedModel && (
+              <span className={`model-dot ${modelsMatch(servedModel, session.model) ? 'ok' : 'warn'}`} />
+            )}
+            <span>{session.model || 'no model'}</span>
           </span>
           <ContextMeter used={ctxUsed} window={ctxWindow} live={running && turnMode === tab} />
           {tokens > 0 && (
@@ -183,9 +186,9 @@ export default function Chat({
             </span>
           )}
           {tab === 'agent' && canUndo && (
-            <button className="undo-chip" title="Restore every file this turn's agent edits touched to its previous content"
+            <button className="undo-chip" title="Restore every file the last turn's edits touched to its previous content"
               onClick={onUndo}>
-              ↩ Undo last edits
+              Undo last edits
             </button>
           )}
           <button className="cwd-chip" title="Change working directory" onClick={onChangeFolder}>
@@ -199,19 +202,18 @@ export default function Chat({
         {list.length === 0 && !showStream && (
           tab === 'agent' ? (
             <div className="chat-empty">
-              <div className="chat-empty-title">What are we building?</div>
+              <div className="chat-empty-title">Agent</div>
               <div className="chat-empty-sub">
-                Ask me to explore this project, fix a bug, add a feature, or run commands.
-                I’ll ask before I change anything.
+                Reads and edits files, runs commands, works until the task is done.
+                Edits and commands need your approval first.
               </div>
             </div>
           ) : (
             <div className="chat-empty">
-              <div className="chat-empty-title">Just chatting</div>
+              <div className="chat-empty-title">Chat</div>
               <div className="chat-empty-sub">
-                A regular chatbot — no tools, no file changes, no commands. Attach files
-                (button or drag &amp; drop) to ask questions about them. Switch to the
-                Agent tab when you want work done.
+                No tools and no file access. Attach files — button or drag and drop —
+                to ask questions about them.
               </div>
             </div>
           )
@@ -236,7 +238,7 @@ export default function Chat({
             <span className="caret" />
           </div>
         )}
-        {showThinking && <div className="thinking"><span /><span /><span /></div>}
+        {showThinking && <SkeletonLines lines={3} className="msg-skeleton" />}
       </div>
     </div>
   )

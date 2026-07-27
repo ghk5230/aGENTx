@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PlusIcon, GearIcon, FolderIcon, FileIcon, ChevronIcon, TrashIcon } from './Icons.jsx'
+import { Skeleton } from './Skeleton.jsx'
 
 function timeAgo(ts) {
   const s = Math.floor((Date.now() - ts) / 1000)
@@ -11,20 +12,37 @@ function timeAgo(ts) {
 
 const joinPath = (dir, name) => (dir.endsWith('\\') || dir.endsWith('/') ? dir + name : `${dir}\\${name}`)
 
+// Staggered widths so a skeleton block reads as a file list, not a bar chart.
+const TreeSkeleton = ({ depth, rows = 4 }) =>
+  Array.from({ length: rows }, (_, i) => (
+    <div key={i} className="tree-row tree-skel skel-row" style={{ paddingLeft: 10 + depth * 14 }}>
+      <Skeleton w={13} h={13} radius={3} />
+      <Skeleton w={`${45 + ((i * 23) % 35)}%`} h={9} />
+    </div>
+  ))
+
 function FileTree({ cwd, onInsertPath }) {
   const [tree, setTree] = useState({})
   const [expanded, setExpanded] = useState({})
+  const [loading, setLoading] = useState({})
 
   useEffect(() => {
     setTree({})
     setExpanded({})
+    setLoading({})
     if (cwd) load(cwd)
   }, [cwd])
 
   async function load(dir) {
+    setLoading((l) => ({ ...l, [dir]: true }))
     const entries = await window.agentx.listDir(dir)
     if (Array.isArray(entries)) setTree((t) => ({ ...t, [dir]: entries }))
+    setLoading((l) => ({ ...l, [dir]: false }))
   }
+
+  // Skeleton only on the first read of a directory; cached dirs re-render instantly.
+  const renderChildren = (dir, depth) =>
+    !tree[dir] && loading[dir] ? <TreeSkeleton depth={depth} /> : renderDir(dir, depth)
 
   function toggle(dir) {
     setExpanded((e) => ({ ...e, [dir]: !e[dir] }))
@@ -43,7 +61,7 @@ function FileTree({ cwd, onInsertPath }) {
               <FolderIcon size={13} className="tree-folder" />
               <span>{e.name}</span>
             </button>
-            {expanded[full] && renderDir(full, depth + 1)}
+            {expanded[full] && renderChildren(full, depth + 1)}
           </div>
         )
       }
@@ -59,11 +77,19 @@ function FileTree({ cwd, onInsertPath }) {
     })
 
   if (!cwd) return null
-  return <div className="file-tree">{renderDir(cwd, 0)}</div>
+  return <div className="file-tree">{renderChildren(cwd, 0)}</div>
 }
 
+const SessionSkeleton = ({ rows = 4 }) =>
+  Array.from({ length: rows }, (_, i) => (
+    <div key={i} className="session-skel">
+      <Skeleton w={`${58 + ((i * 19) % 32)}%`} h={11} />
+      <Skeleton w={28} h={8} />
+    </div>
+  ))
+
 export default function Sidebar({
-  sessions, activeId, cwd,
+  sessions, sessionsLoading, activeId, cwd,
   onSelect, onNew, onDelete, onOpenSettings, onInsertPath, permissionMode,
 }) {
   const modeLabel = { 'ask-edits': 'Ask before edits & commands', 'ask-commands': 'Ask before commands', auto: 'Auto-approve (YOLO)' }[permissionMode] || ''
@@ -75,7 +101,8 @@ export default function Sidebar({
           <button className="icon-btn" title="New session" onClick={onNew}><PlusIcon size={14} /></button>
         </div>
         <div className="session-list">
-          {sessions.length === 0 && <div className="side-empty">No sessions yet</div>}
+          {sessionsLoading && <SessionSkeleton />}
+          {!sessionsLoading && sessions.length === 0 && <div className="side-empty">No sessions yet</div>}
           {sessions.map((s) => (
             <div key={s.id} className={`session-row ${s.id === activeId ? 'active' : ''}`} onClick={() => onSelect(s.id)}>
               <div className="session-title">{s.title}</div>
