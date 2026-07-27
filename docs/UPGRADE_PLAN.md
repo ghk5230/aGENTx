@@ -65,7 +65,7 @@ Confirmed against the real tree — the CLAUDE.md file map is accurate, no drift
 
 ## Phase 0 — Hardening & cross-platform
 
-- [ ] **0.1 Shell abstraction for `run_command`**
+- [x] **0.1 Shell abstraction for `run_command`**
   New `electron/agent/shell.js` exporting `getShell()` → `{ shellName, cmd, args }`.
   win32: prefer `pwsh`, else `powershell.exe`. linux/darwin: `process.env.SHELL`, else
   `/bin/bash`. Refactor `run_command` to use it; keep the 120s timeout but make it a
@@ -73,7 +73,15 @@ Confirmed against the real tree — the CLAUDE.md file map is accurate, no drift
   header. Vitest coverage for selection + arg handling per platform (mock `process.platform`).
   **Accept:** `run_command` runs `echo hello` correctly on both Linux and Windows code
   paths; tests green.
-  <br>_Status:_ not started · _Notes:_ —
+  <br>_Status:_ **done** 2026-07-28 · _Notes:_ `electron/agent/shell.js` + `ACTIVE_SHELL`
+  export from tools.js. Also fixed the hardcoded `OS: Windows … PowerShell` line in the
+  loop system prompt. Setting `commandTimeoutSec` (default 120, clamp 5–3600) added to
+  store-normalize + Settings → Behavior → Commands. Result header is now
+  `[<shell>] exit N | timed out after Ns | cancelled`. Tests 45 → 59.
+  Windows path verified live (`echo hello` → `[powershell] exit 0\nhello`; `exit 3`
+  surfaced; 5s timeout killed a 30s command at 5.0s). **POSIX spawn not yet executed on a
+  real POSIX host** — argv construction is unit-tested and ubuntu CI in 0.2 will exercise
+  it for real.
 
 - [ ] **0.2 Test infrastructure + CI**
   Add `@playwright/test` with Electron support (`_electron` launcher) and a smoke suite:

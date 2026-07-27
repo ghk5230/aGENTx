@@ -59,7 +59,7 @@ mindmap
         list_dir
         glob
         grep
-        run_command PowerShell
+        run_command shell
       Cancellation
     Agent Team
       2 to 10 role-based agents
@@ -198,7 +198,7 @@ flowchart LR
     Prov -->|HTTPS stream| Cloud[(NVIDIA NIM · OpenRouter<br/>Groq · LM Studio · OpenAI)]
     Prov -->|HTTPS stream| Anth[(Anthropic API)]
     Tools --> FS[(File system)]
-    Tools --> PS[(PowerShell)]
+    Tools --> PS[(Shell: pwsh / powershell / $SHELL)]
 ```
 
 All network calls and file access happen in the **main process**. The renderer is fully
@@ -300,7 +300,7 @@ Verified example (local 9B model, team of 2): ~23k tokens vs ~4k for a solo turn
 | `grep` | Regex search across file contents | never |
 | `write_file` | Create/overwrite a file | mode-dependent, diff shown |
 | `edit_file` | Exact-string replacement in a file | mode-dependent, diff shown |
-| `run_command` | Run a PowerShell command (120 s timeout) | mode-dependent |
+| `run_command` | Run a shell command — PowerShell on Windows, your login shell on macOS/Linux (timeout configurable, default 120 s) | mode-dependent |
 
 **Workspace containment:** every path tool is locked to your selected project folder.
 A path that tries to escape it — `..\..\something`, or an absolute path outside the
@@ -429,6 +429,16 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
   text. Model verification still shows at a glance — it's now a small green dot when the
   server confirms your model, yellow when it reports a different one.
 - No change to how the agent behaves; only how it looks and what it says.
+
+### Unreleased — working towards v1.0
+- **Commands now run in the right shell for your OS.** aGENTx previously assumed Windows
+  PowerShell. It now uses PowerShell 7 (`pwsh`) when installed and Windows PowerShell
+  otherwise, and on macOS/Linux it uses your login shell (falling back to `/bin/bash`).
+  The shell it will use is named in the approval prompt, and each command's result starts
+  with a line like `[pwsh] exit 0`.
+- **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
+  command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
+  hour). Raise it if you run long builds or test suites.
 
 ### v0.4.1 — 2026-07-07 · Local model scanner
 - New **Settings → Local models** tab finds every AI model stored on your PC and shows

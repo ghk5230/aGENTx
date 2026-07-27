@@ -1,6 +1,6 @@
 import os from 'node:os'
 import fs from 'node:fs/promises'
-import { TOOL_DEFS, TOOL_NAMES, READ_ONLY_TOOLS, executeTool, buildPermissionPreview, permissionScope, matchesAllowRule, resolveSafe } from './tools.js'
+import { TOOL_DEFS, TOOL_NAMES, READ_ONLY_TOOLS, executeTool, buildPermissionPreview, permissionScope, matchesAllowRule, resolveSafe, ACTIVE_SHELL } from './tools.js'
 import { pickCompactionCut, summaryRequest, compactedMessage } from './compact.js'
 import { contextWindowFor } from '../../src/lib/context.js'
 import * as ollama from '../providers/ollama.js'
@@ -10,13 +10,14 @@ import * as anthropic from '../providers/anthropic.js'
 export const PROVIDERS = { ollama, 'openai-compat': openaiCompat, anthropic }
 export const CONFIG_KEYS = { ollama: 'ollama', 'openai-compat': 'openaiCompat', anthropic: 'anthropic' }
 const MAX_ITERATIONS = 40
+const OS_LABEL = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }
 
 function systemPrompt(session) {
   return `You are aGENTx, an expert AI coding agent running inside a desktop app on the user's machine.
 
 Environment:
 - Working directory: ${session.cwd}
-- OS: Windows ${os.release()} — run_command executes PowerShell
+- OS: ${OS_LABEL[process.platform] || process.platform} ${os.release()} — run_command executes ${ACTIVE_SHELL.shellName}
 - Date: ${new Date().toDateString()}
 
 You accomplish tasks by calling tools. Guidelines:
@@ -166,7 +167,7 @@ async function captureCheckpoint(session, call, turnId) {
 }
 
 async function handleToolCall(call, ctx, turnId) {
-  const { session, emit, signal } = ctx
+  const { session, settings, emit, signal } = ctx
   emit({ type: 'tool_start', callId: call.id, name: call.name, args: call.args })
   if (!TOOL_NAMES.has(call.name)) {
     const result = { ok: false, output: `Unknown tool: ${call.name}. Available tools: ${[...TOOL_NAMES].join(', ')}` }
@@ -185,7 +186,9 @@ async function handleToolCall(call, ctx, turnId) {
 
   let result
   try {
-    result = await executeTool(call.name, call.args || {}, session.cwd, signal)
+    result = await executeTool(call.name, call.args || {}, session.cwd, signal, {
+      commandTimeoutSec: settings.commandTimeoutSec,
+    })
   } catch (err) {
     result = { ok: false, output: `Error: ${err?.message || err}` }
   }

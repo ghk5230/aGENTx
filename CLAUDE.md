@@ -68,6 +68,10 @@ electron/
                      (exported, tested) turns attachments into delimited prompt sections.
     compact.js       PURE: pickCompactionCut (safe user-boundary cut), summaryRequest,
                      compactedMessage. Used by loop.js maybeCompact (85% trigger).
+    shell.js         PURE (no electron): getShell() picks the run_command shell per
+                     platform (pwsh > powershell on win32; $SHELL > /bin/bash on POSIX),
+                     spawnArgsFor() appends the command last, clampTimeoutSec() bounds
+                     the timeout. platform/env/exists are injectable for tests.
     tools.js         TOOL_DEFS (JSON-schema), READ_ONLY_TOOLS set, executeTool(),
                      buildPermissionPreview(), resolveSafe (containment), permissionScope +
                      matchesAllowRule (scoped perms). Tools: read_file, write_file, edit_file,
@@ -188,6 +192,7 @@ assistant_message, error, turn_end (no tool_* / team_* / permission events).
 // settings.json  (schemaVersion 2; API keys stored as 'enc:v1:<b64>' when safeStorage available)
 { schemaVersion, defaultProvider: 'ollama'|'openai-compat'|'anthropic',
   permissionMode: 'ask-edits'|'ask-commands'|'auto',
+  commandTimeoutSec: 120,               // run_command kill deadline, clamped 5-3600
   teamEnabled: true,                    // master switch; false hides Team UI + backend ignores {team}
   teamSize: 4,                          // Agent Team members, clamped 2-10
   ollama: { host, model, numCtx },
@@ -256,8 +261,14 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
   with 'deny' — keep this when touching cancellation.
 - Renderer only processes events where `ev.sessionId === activeIdRef.current`; concurrent
   background turns still run in main but their UI updates are dropped (accepted v1 limit).
-- run_command spawns `powershell.exe -NoProfile -NonInteractive`; 120s timeout; output
-  capped 200k collected / 60k returned.
+- run_command shell is chosen by `electron/agent/shell.js` getShell(): win32 → `pwsh` if on
+  PATH else `powershell.exe` (`-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command`),
+  POSIX → `$SHELL` else `/bin/bash` (`-c`). The command is ALWAYS the last argv entry, so
+  `spawnArgsFor(shell, cmd)` works on both. tools.js resolves it ONCE into the exported
+  `ACTIVE_SHELL` (used by the run_command tool description, the system prompt, and the
+  permission preview's `shell` field). Timeout is `settings.commandTimeoutSec` (default 120,
+  clamped 5–3600); output capped 200k collected / 60k returned. Result output is prefixed
+  `[<shell>] exit N` / `timed out after Ns` / `cancelled` (code is null when killed).
 - grep/glob ignore node_modules/.git/dist/build; grep caps: 3000 files, 1.5MB/file,
   200 matches; binary detection = contains \0.
 - index.html carries the CSP meta tag (connect-src includes ws: for Vite HMR).
@@ -333,6 +344,19 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
 5. Update DOCUMENTATION.md + this file + AGENTS.md (if present) + all changelogs.
 
 ## Changelog
+
+### Unreleased — v1.0 upgrade, Phase 0 (hardening & cross-platform)
+Plan of record: [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md). Resume from the first
+unchecked milestone there.
+- **0.1 Shell abstraction** — new `electron/agent/shell.js` (pure, injectable) ends the
+  Windows-only assumption in run_command. getShell() prefers `pwsh` then `powershell.exe`
+  on win32, `$SHELL` then `/bin/bash` elsewhere; the command is always the last argv entry
+  so one spawn path serves both families. tools.js exports the resolved `ACTIVE_SHELL`,
+  which now feeds the run_command tool description, the loop system prompt (previously
+  hardcoded "OS: Windows … PowerShell"), and the permission preview (`preview.shell`,
+  rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
+  clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
+  `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
 
 ### v0.4.2 — 2026-07-27 · Skeleton loaders, flattened visual chrome
 New src/components/Skeleton.jsx (Skeleton, SkeletonLines) replaces every ad-hoc loading

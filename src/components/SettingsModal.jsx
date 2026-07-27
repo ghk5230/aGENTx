@@ -349,6 +349,16 @@ export default function SettingsModal({ settings, ollamaModels, ollamaError, com
                 <option value="openai-compat">OpenAI-compatible</option>
                 <option value="anthropic">Anthropic</option>
               </select>
+              <h3 style={{ marginTop: 18 }}>Commands</h3>
+              <label>Command timeout (seconds)
+                <input type="number" min="5" max="3600" value={s.commandTimeoutSec ?? 120}
+                  onChange={(e) => set('commandTimeoutSec', Math.min(Math.max(Number(e.target.value) || 120, 5), 3600))} />
+              </label>
+              <div className="prov-hint">
+                How long <code>run_command</code> may run before it is killed. Raise it for slow
+                builds or test suites. The agent runs commands through PowerShell on Windows and
+                your login shell on macOS/Linux; the exact shell is named in each approval prompt.
+              </div>
               <h3 style={{ marginTop: 18 }}>Agent Team</h3>
               <label className="radio-row">
                 <input type="checkbox" checked={s.teamEnabled !== false}

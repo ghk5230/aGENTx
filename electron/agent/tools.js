@@ -2,6 +2,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import fg from 'fast-glob'
+import { getShell, spawnArgsFor, clampTimeoutSec, DEFAULT_COMMAND_TIMEOUT_SEC } from './shell.js'
+
+// Resolved once per process: which shell run_command drives on this machine.
+export const ACTIVE_SHELL = getShell()
 
 const MAX_OUTPUT = 60_000
 const GLOB_IGNORE = ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/build/**', '**/__pycache__/**']
@@ -84,11 +88,11 @@ export const TOOL_DEFS = [
   },
   {
     name: 'run_command',
-    description: 'Run a PowerShell command in the working directory and return its combined output. Times out after 120 seconds.',
+    description: `Run a ${ACTIVE_SHELL.shellName} command in the working directory and return its combined output. Use ${ACTIVE_SHELL.shellName} syntax.`,
     parameters: {
       type: 'object',
       properties: {
-        command: { type: 'string', description: 'The PowerShell command to run' },
+        command: { type: 'string', description: `The ${ACTIVE_SHELL.shellName} command to run` },
       },
       required: ['command'],
     },
@@ -139,7 +143,7 @@ const resolve = resolveSafe
 const truncate = (s, max = MAX_OUTPUT) =>
   s.length > max ? s.slice(0, max) + `\n... [truncated, ${s.length} chars total]` : s
 
-export async function executeTool(name, args, cwd, signal) {
+export async function executeTool(name, args, cwd, signal, opts = {}) {
   switch (name) {
     case 'read_file': return readFile(args, cwd)
     case 'write_file': return writeFile(args, cwd)
@@ -147,7 +151,7 @@ export async function executeTool(name, args, cwd, signal) {
     case 'list_dir': return listDir(args, cwd)
     case 'glob': return globTool(args, cwd)
     case 'grep': return grepTool(args, cwd)
-    case 'run_command': return runCommand(args, cwd, signal)
+    case 'run_command': return runCommand(args, cwd, signal, opts.commandTimeoutSec)
     default: return { ok: false, output: `Unknown tool: ${name}` }
   }
 }
@@ -230,30 +234,34 @@ async function grepTool({ pattern, glob: g, path: p }, cwd) {
   return { ok: true, output: truncate(matches.join('\n')) || 'No matches found.' }
 }
 
-function runCommand({ command }, cwd, signal) {
+function runCommand({ command }, cwd, signal, timeoutSec) {
+  const shell = ACTIVE_SHELL
+  const secs = clampTimeoutSec(timeoutSec ?? DEFAULT_COMMAND_TIMEOUT_SEC)
   return new Promise((resolvePromise) => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], {
-      cwd,
-      windowsHide: true,
-    })
+    const child = spawn(shell.cmd, spawnArgsFor(shell, command), { cwd, windowsHide: true })
     let out = ''
     const collect = (chunk) => { if (out.length < 200_000) out += chunk.toString() }
     child.stdout.on('data', collect)
     child.stderr.on('data', collect)
 
+    let timedOut = false
     const kill = () => { try { child.kill('SIGTERM') } catch {} }
-    const timer = setTimeout(() => { kill(); out += '\n[command timed out after 120s]' }, 120_000)
+    const timer = setTimeout(() => { timedOut = true; kill() }, secs * 1000)
     signal?.addEventListener('abort', kill, { once: true })
 
     child.on('close', (code) => {
       clearTimeout(timer)
       signal?.removeEventListener('abort', kill)
-      const output = truncate(out.trim() || '(no output)') + (code !== 0 ? `\n[exit code ${code}]` : '')
-      resolvePromise({ ok: code === 0, output })
+      // code is null when the process was killed rather than exiting on its own.
+      const status = timedOut ? `timed out after ${secs}s`
+        : code === null ? 'cancelled'
+        : `exit ${code}`
+      const header = `[${shell.shellName}] ${status}`
+      resolvePromise({ ok: code === 0, output: `${header}\n${truncate(out.trim() || '(no output)')}` })
     })
     child.on('error', (err) => {
       clearTimeout(timer)
-      resolvePromise({ ok: false, output: `Failed to start command: ${err.message}` })
+      resolvePromise({ ok: false, output: `Failed to start ${shell.cmd}: ${err.message}` })
     })
   })
 }
@@ -261,7 +269,7 @@ function runCommand({ command }, cwd, signal) {
 // Builds the preview shown in the permission dialog before a mutating tool runs.
 export async function buildPermissionPreview(name, args, cwd) {
   const cap = (s) => (s && s.length > 100_000 ? s.slice(0, 100_000) : s || '')
-  if (name === 'run_command') return { kind: 'command', command: args.command }
+  if (name === 'run_command') return { kind: 'command', command: args.command, shell: ACTIVE_SHELL.shellName }
   if (name === 'write_file') {
     let file
     try { file = resolve(cwd, args.path) } catch (err) { return { kind: 'text', text: `Blocked: ${err.message}` } }

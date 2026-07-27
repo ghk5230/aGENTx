@@ -18,6 +18,14 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ ollama: { numCtx: '16k' } }).ollama.numCtx).toBe(16384)
   })
 
+  it('clamps commandTimeoutSec to 5-3600 and defaults when absent', () => {
+    expect(normalizeSettings({}).commandTimeoutSec).toBe(120)
+    expect(normalizeSettings({ commandTimeoutSec: 600 }).commandTimeoutSec).toBe(600)
+    expect(normalizeSettings({ commandTimeoutSec: 1 }).commandTimeoutSec).toBe(5)
+    expect(normalizeSettings({ commandTimeoutSec: 99_999 }).commandTimeoutSec).toBe(3600)
+    expect(normalizeSettings({ commandTimeoutSec: 'forever' }).commandTimeoutSec).toBe(120)
+  })
+
   it('rejects invalid enum values', () => {
     expect(normalizeSettings({ permissionMode: 'yolo!!' }).permissionMode).toBe('ask-edits')
     expect(normalizeSettings({ defaultProvider: 'skynet' }).defaultProvider).toBe('ollama')

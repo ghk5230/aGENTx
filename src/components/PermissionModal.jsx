@@ -45,6 +45,9 @@ export default function PermissionModal({ request, onRespond }) {
         <div className="modal-title">
           {TITLES[name] || `Allow ${name}?`}
           {preview?.path && <span className="modal-path">{preview.path}</span>}
+          {preview?.kind === 'command' && preview.shell && (
+            <span className="modal-path">{preview.shell}</span>
+          )}
         </div>
         <div className="modal-body">
           {preview?.kind === 'command' && <pre className="cmd-preview">{preview.command}</pre>}

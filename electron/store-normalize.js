@@ -1,4 +1,7 @@
 // Pure normalization for settings and sessions. No Electron imports — unit-testable.
+import {
+  DEFAULT_COMMAND_TIMEOUT_SEC, MIN_COMMAND_TIMEOUT_SEC, MAX_COMMAND_TIMEOUT_SEC,
+} from './agent/shell.js'
 
 export const SETTINGS_SCHEMA_VERSION = 2
 export const SESSION_SCHEMA_VERSION = 2
@@ -7,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   schemaVersion: SETTINGS_SCHEMA_VERSION,
   defaultProvider: 'ollama',
   permissionMode: 'ask-edits', // 'ask-edits' | 'ask-commands' | 'auto'
+  commandTimeoutSec: DEFAULT_COMMAND_TIMEOUT_SEC, // run_command kill deadline
   teamEnabled: true,
   teamSize: 4,
   ollama: { host: 'http://localhost:11434', model: '', numCtx: 16384 },
@@ -58,6 +62,10 @@ export function normalizeSettings(raw) {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     defaultProvider: PROVIDERS.includes(r.defaultProvider) ? r.defaultProvider : d.defaultProvider,
     permissionMode: PERMISSION_MODES.includes(r.permissionMode) ? r.permissionMode : d.permissionMode,
+    commandTimeoutSec: clamp(
+      Math.round(num(r.commandTimeoutSec, d.commandTimeoutSec)),
+      MIN_COMMAND_TIMEOUT_SEC, MAX_COMMAND_TIMEOUT_SEC,
+    ),
     teamEnabled: r.teamEnabled !== false,
     teamSize: clamp(Math.round(num(r.teamSize, d.teamSize)), 2, 10),
     ollama: {
