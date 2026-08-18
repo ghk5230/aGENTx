@@ -489,6 +489,11 @@ synthesis handles it. Improvement candidate: retry/nudge prompt for empty report
 README.md = beginner onboarding (assume zero agent/AI knowledge; keep jargon out or
 define it). Technical/architecture content belongs in DOCUMENTATION.md + this file,
 NOT the README. Keep this split when updating docs.
+**Amended 2026-08-18:** the README now opens with a short "For engineers" overview
+(badges + architecture + a table of non-obvious decisions) ABOVE the beginner guide,
+because the repo is public and read by engineers evaluating it. That block is a summary
+with links — full architecture still belongs in DOCUMENTATION.md, not the README. Keep
+it brief and keep everything below it jargon-free.
 
 ### 2026-07-06 · E2E verified against live Ollama (no code changes)
 Headless run of runTurn() with the real loop/tools/ollama modules, model

@@ -1,5 +1,10 @@
 # aGENTx — Your AI Coding Assistant
 
+[![CI](https://github.com/ghk5230/aGENTx/actions/workflows/ci.yml/badge.svg)](https://github.com/ghk5230/aGENTx/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+![Electron](https://img.shields.io/badge/Electron-43-47848F?logo=electron&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+
 **aGENTx is a Windows desktop app where you describe what you want in plain English,
 and an AI does the coding work for you** — it reads your files, writes code, fixes bugs,
 and runs commands, right on your computer. Before it changes anything, it shows you
@@ -7,8 +12,40 @@ exactly what it's about to do and asks for your permission.
 
 You don't need to know how AI works to use it. This guide starts from zero.
 
-> 📖 Deeper reading: [DOCUMENTATION.md](DOCUMENTATION.md) (full guide with diagrams) ·
-> [CLAUDE.md](CLAUDE.md) (technical reference for AI agents working on this codebase)
+---
+
+## For engineers — a 30-second overview
+
+A local-first coding agent built from scratch: Electron (ESM main process) + React 19 via
+Vite, with a sandboxed renderer and every side effect gated behind an explicit approval.
+
+**Architecture.** The renderer runs fully sandboxed (`contextIsolation`, no Node
+integration) and reaches the system only through a narrow `contextBridge` IPC surface.
+All file I/O, shell execution, and provider calls live in the Electron main process.
+
+**One streaming contract, three provider families.** Ollama (NDJSON), OpenAI-compatible
+(SSE), and Anthropic (SSE) are each an async generator yielding
+`text` / `tool_calls` / `usage` / `meta`, so the agent loop is provider-agnostic and the
+UI never learns which backend it is talking to.
+
+**Things that turned out to matter:**
+
+| | |
+|---|---|
+| Path containment | every filesystem tool resolves through one `resolveSafe` chokepoint; `..` escapes and absolute paths outside the workspace are rejected |
+| Scoped permissions | "always allow" records `{tool, scope}` — an exact command, or a single file — never a blanket grant |
+| Checkpoints + undo | files are snapshotted after approval and before execution, so a whole turn is reversible |
+| Auto-compaction | at 85% of the context window the older conversation is summarized, cutting only at a user-message boundary so tool-call groups never split |
+| Served-model verification | models routinely *claim* to be Claude; the badge reflects the id the server actually reported on the wire, not the model's self-report |
+| Secrets at rest | API keys encrypted via Electron `safeStorage` (DPAPI on Windows), with a plaintext fallback and migrate-on-save |
+
+**Testing.** 73 vitest tests over deliberately pure modules — containment, permission
+scoping, compaction cuts, settings normalization, shell selection, model scanning. CI runs
+tests, a docs-drift checker, and the build on every push and PR.
+
+Deeper reading: [DOCUMENTATION.md](DOCUMENTATION.md) (architecture and diagrams) ·
+[docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md) (roadmap to v1.0) ·
+[CLAUDE.md](CLAUDE.md) (machine-readable working context)
 
 ---
 
