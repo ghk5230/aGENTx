@@ -4,6 +4,7 @@ import Chat from './components/Chat.jsx'
 import Composer from './components/Composer.jsx'
 import PermissionModal from './components/PermissionModal.jsx'
 import SettingsModal from './components/SettingsModal.jsx'
+import ContextRail from './components/ContextRail.jsx'
 import { TerminalIcon, FolderIcon } from './components/Icons.jsx'
 
 function itemsFromMessages(messages) {
@@ -62,6 +63,7 @@ export default function App() {
   const [servedModel, setServedModel] = useState(null) // model id the server last reported
   const [compatModels, setCompatModels] = useState([])
   const [showSettings, setShowSettings] = useState(false)
+  const [railOpen, setRailOpen] = useState(true)
   const [insert, setInsert] = useState(null)
   const [ollamaModels, setOllamaModels] = useState([])
   const [ollamaError, setOllamaError] = useState(null)
@@ -336,6 +338,8 @@ export default function App() {
                 canUndo={!running && (session.checkpoints?.length > 0)}
                 onUndo={undoLastTurn}
                 onChangeFolder={changeFolder}
+                railOpen={railOpen}
+                onToggleRail={() => setRailOpen((v) => !v)}
               />
               <Composer
                 session={session} settings={settings} ollamaModels={ollamaModels}
@@ -360,6 +364,14 @@ export default function App() {
             </div>
           )}
         </main>
+        {session && railOpen && (
+          <ContextRail
+            session={session}
+            canUndo={!running && (session.checkpoints?.length > 0)}
+            onUndo={undoLastTurn}
+            onClose={() => setRailOpen(false)}
+          />
+        )}
       </div>
 
       {permission && <PermissionModal request={permission} onRespond={respondPermission} />}

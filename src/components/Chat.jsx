@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderMarkdown } from '../lib/markdown.js'
 import { contextWindowFor, fmtK } from '../lib/context.js'
-import { ChevronIcon, FolderIcon, UsersIcon } from './Icons.jsx'
+import { ChevronIcon, FolderIcon, UsersIcon, PanelIcon } from './Icons.jsx'
 import { SkeletonLines } from './Skeleton.jsx'
 
 function Markdown({ text }) {
@@ -124,7 +124,7 @@ const modelsMatch = (a, b) => {
 export default function Chat({
   session, settings, tab, onTab, items, chatItems, streamText, turnMode,
   running, usage, chatUsage, agentCtx, chatCtx, servedModel,
-  canUndo, onUndo, onChangeFolder,
+  canUndo, onUndo, onChangeFolder, railOpen, onToggleRail,
 }) {
   const scrollRef = useRef(null)
   const stickToBottom = useRef(true)
@@ -185,7 +185,7 @@ export default function Chat({
               {tab} · {tokens.toLocaleString()} tok
             </span>
           )}
-          {tab === 'agent' && canUndo && (
+          {tab === 'agent' && canUndo && !railOpen && (
             <button className="undo-chip" title="Restore every file the last turn's edits touched to its previous content"
               onClick={onUndo}>
               Undo last edits
@@ -194,6 +194,10 @@ export default function Chat({
           <button className="cwd-chip" title="Change working directory" onClick={onChangeFolder}>
             <FolderIcon size={13} />
             <span>{session.cwd}</span>
+          </button>
+          <button className={`icon-btn rail-toggle ${railOpen ? 'on' : ''}`}
+            title={railOpen ? 'Hide context panel' : 'Show context panel'} onClick={onToggleRail}>
+            <PanelIcon size={14} />
           </button>
         </div>
       </header>
