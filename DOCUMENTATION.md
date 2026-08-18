@@ -439,6 +439,12 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
   command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
   hour). Raise it if you run long builds or test suites.
+- **New context panel on the right.** A rail beside the conversation with three tabs.
+  **Changes** lists every file the agent created or edited this session, newest first,
+  marked `new` or `mod`. **Timeline** shows each turn that touched files, with the files
+  it touched — the newest turn has a **Restore** button, which is the same undo that used
+  to live in the header. **Todo** is a placeholder for task tracking in a later update.
+  Toggle the whole rail with the panel button in the top-right of the conversation header.
 - **The sessions list is organized.** Sessions are grouped under **Today**, **Yesterday**,
   **Previous 7 days**, **Previous 30 days** and **Older**, with the headings staying put as
   you scroll. Every session now shows which **project folder** it belongs to, so sessions

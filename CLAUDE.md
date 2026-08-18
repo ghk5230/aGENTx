@@ -101,8 +101,13 @@ src/
                      bucket headers, per-row project-folder label, count chip, filter
                      box shown only at >=6 sessions), skeleton while loading, + lazy
                      FileTree (fs:listDir per expand, skeleton rows on first read).
-    Chat.jsx         header (model badge, usage, tabs), transcript, Markdown,
-                     ToolCard (status dot + collapse).
+    Chat.jsx         header (model badge, usage, tabs, rail toggle), transcript,
+                     Markdown, ToolCard (status dot + collapse).
+    ContextRail.jsx  right-hand rail (312px, toggled from the chat header). Panels:
+                     Changes (files touched, derived from session.checkpoints —
+                     prev===null means created), Todo (empty until milestone 1.4),
+                     Timeline (checkpoints grouped by turn; only the newest turn
+                     offers Restore, wired to the existing undoLastTurn).
     Composer.jsx     textarea, provider select, model popup with curated presets
                      per provider (ANTHROPIC_MODELS, OPENAI_COMPAT_PRESETS +
                      datalist of ollama models), send/stop.
@@ -362,6 +367,15 @@ unchecked milestone there.
   rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
   clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
   `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
+- **Context rail** (three-pane layout; not a plan milestone — user request) — new
+  `src/components/ContextRail.jsx`, a 312px right rail toggled from the chat header,
+  giving Phase 1's Changes/Todo/Timeline features a home instead of each inventing a
+  spot in the transcript. Changes and Timeline are derived views over the EXISTING
+  `session.checkpoints` array — no new state, IPC, or schema. While the rail is open the
+  header's undo chip is hidden (Restore lives on the newest Timeline turn). Todo renders
+  an empty state until milestone 1.4 ships `todo_write`.
+  **Invariant:** the rail must stay a read-only projection of session state; anything
+  needing a backend belongs in its own milestone.
 - **Sidebar sessions organization** (not a plan milestone — user request) — new pure
   `src/lib/sessions.js`. The flat list is grouped into local-midnight date buckets with
   sticky headers, each row gains a project-folder label (sessions from different
