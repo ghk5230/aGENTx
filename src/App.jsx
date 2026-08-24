@@ -299,8 +299,10 @@ export default function App() {
   }
 
   async function saveSettings(next) {
-    await window.agentx.saveSettings(next)
-    setSettings(next)
+    // Adopt what main normalized — openaiCompat is DERIVED from the active profile,
+    // so keeping `next` would leave the UI on the pre-edit model.
+    const saved = await window.agentx.saveSettings(next)
+    setSettings(saved && typeof saved === 'object' ? saved : next)
     setShowSettings(false)
     refreshOllamaModels()
     refreshCompatModels()

@@ -48,7 +48,9 @@ const emit = (payload) => win?.webContents.send('chat:event', payload)
 
 // ---- settings ----
 ipcMain.handle('settings:get', () => store.loadSettings())
-ipcMain.handle('settings:save', (_e, s) => { store.saveSettings(s); return true })
+// Returns the normalized settings so the renderer adopts derived fields (openaiCompat)
+// rather than keeping the raw object it sent.
+ipcMain.handle('settings:save', (_e, s) => store.saveSettings(s))
 
 // ---- sessions ----
 ipcMain.handle('sessions:list', () => store.listSessions())

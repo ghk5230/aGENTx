@@ -439,6 +439,11 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
   command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
   hour). Raise it if you run long builds or test suites.
+- **Fixed: a model saved in Settings now appears in the model picker immediately.**
+  Previously you had to restart the app before a newly saved OpenAI-compatible model showed
+  up in the composer's model list. Note that Settings sets the default for *new* sessions —
+  an existing session keeps the model it was created with until you change it from the
+  composer's model pill.
 - **Clearer errors when a provider refuses.** Failures used to appear as a raw HTTP
   status and whatever the server sent back — sometimes JSON, sometimes not in English.
   aGENTx now explains the common ones in plain terms: the account is out of credit, the

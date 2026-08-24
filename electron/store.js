@@ -54,13 +54,22 @@ export function loadSettings() {
   return normalizeSettings(raw)
 }
 
+// Returns the NORMALIZED settings (plaintext keys) so the renderer can adopt them
+// instead of keeping the raw object it sent. That matters because normalizeSettings
+// re-derives openaiCompat from the active profile — a renderer that keeps its own
+// copy would still hold the pre-edit model. Keys are encrypted only in the on-disk
+// copy; the in-memory settings the app uses stay plaintext.
 export function saveSettings(settings) {
   ensureDirs()
-  const out = normalizeSettings(settings)
-  out.openaiCompat.apiKey = encryptKey(out.openaiCompat.apiKey)
-  out.anthropic.apiKey = encryptKey(out.anthropic.apiKey)
-  for (const p of out.compatProfiles) p.apiKey = encryptKey(p.apiKey)
-  atomicWrite(settingsPath(), JSON.stringify(out, null, 2))
+  const normalized = normalizeSettings(settings)
+  const onDisk = {
+    ...normalized,
+    openaiCompat: { ...normalized.openaiCompat, apiKey: encryptKey(normalized.openaiCompat.apiKey) },
+    anthropic: { ...normalized.anthropic, apiKey: encryptKey(normalized.anthropic.apiKey) },
+    compatProfiles: normalized.compatProfiles.map((p) => ({ ...p, apiKey: encryptKey(p.apiKey) })),
+  }
+  atomicWrite(settingsPath(), JSON.stringify(onDisk, null, 2))
+  return normalized
 }
 
 // ---- sessions ----

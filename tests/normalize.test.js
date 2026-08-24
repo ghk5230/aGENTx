@@ -26,6 +26,33 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ commandTimeoutSec: 'forever' }).commandTimeoutSec).toBe(120)
   })
 
+  // Regression: the Settings UI edits compatProfiles[].model, never openaiCompat.model.
+  // Anything holding a pre-normalization copy keeps the OLD model — which is what made a
+  // newly saved model fail to appear in the composer's model menu.
+  it('re-derives openaiCompat from the active profile after an edit', () => {
+    const raw = {
+      activeCompatProfile: 'p1',
+      compatProfiles: [
+        { id: 'p1', name: 'NIM', baseUrl: 'https://integrate.api.nvidia.com/v1', apiKey: 'k1', model: 'nvidia/nemotron-3-ultra-550b-a55b' },
+        { id: 'p2', name: 'Other', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'k2', model: 'some/other' },
+      ],
+      openaiCompat: { baseUrl: 'https://stale.example/v1', apiKey: 'stale', model: 'nvidia/llama-3.1-nemotron-ultra-253b-v1' },
+    }
+    const s = normalizeSettings(raw)
+    expect(s.openaiCompat.model).toBe('nvidia/nemotron-3-ultra-550b-a55b')
+    expect(s.openaiCompat.baseUrl).toBe('https://integrate.api.nvidia.com/v1')
+    expect(s.openaiCompat.apiKey).toBe('k1')
+  })
+
+  it('follows the active profile when it is switched', () => {
+    const profiles = [
+      { id: 'p1', name: 'A', baseUrl: 'https://a/v1', apiKey: 'ka', model: 'model-a' },
+      { id: 'p2', name: 'B', baseUrl: 'https://b/v1', apiKey: 'kb', model: 'model-b' },
+    ]
+    expect(normalizeSettings({ compatProfiles: profiles, activeCompatProfile: 'p2' }).openaiCompat.model).toBe('model-b')
+    expect(normalizeSettings({ compatProfiles: profiles, activeCompatProfile: 'nope' }).openaiCompat.model).toBe('model-a')
+  })
+
   it('rejects invalid enum values', () => {
     expect(normalizeSettings({ permissionMode: 'yolo!!' }).permissionMode).toBe('ask-edits')
     expect(normalizeSettings({ defaultProvider: 'skynet' }).defaultProvider).toBe('ollama')

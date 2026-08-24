@@ -318,7 +318,12 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
 - Compat profiles invariant: settings.openaiCompat is DERIVED from the active profile in
   normalizeSettings — provider/backend code reads only openaiCompat and must stay that way;
   the Settings UI edits compatProfiles, never openaiCompat directly. Profile apiKeys are
-  individually safeStorage-encrypted in store.js.
+  individually safeStorage-encrypted in store.js. **Corollary (bug fixed 2026-08-18):**
+  anything holding a settings object it did not get from normalizeSettings has a STALE
+  openaiCompat. `settings:save` therefore RETURNS the normalized settings and App.jsx
+  adopts the return value instead of the object it sent — otherwise a model saved in
+  Settings does not appear in the composer's model menu until the app restarts.
+  store.saveSettings encrypts a COPY for disk and returns plaintext.
 - Checkpoints/undo: captured in loop.js handleToolCall AFTER permission, BEFORE execution
   (write_file/edit_file only). chat:undoLastTurn restores the newest turn group in reverse
   and refuses while a run is active. Renderer refetches session at turn_end for canUndo.
@@ -386,6 +391,15 @@ unchecked milestone there.
   rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
   clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
   `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
+- **Fix: saved compat model missing from the model menu** (user-reported) — the renderer
+  called `saveSettings(next)` then `setSettings(next)`, keeping the object the Settings modal
+  built. That object carries a stale `openaiCompat`, because the modal edits
+  `compatProfiles[].model` and `openaiCompat` is DERIVED during normalization. The composer
+  pins `settings.openaiCompat.model` into the model list, so a newly saved model stayed
+  invisible until an app restart. `store.saveSettings` now returns the normalized settings
+  (encrypting only the on-disk copy), `settings:save` relays it, and App.jsx adopts it.
+  Tests 87 → 89. Note this only affected the picker: sessions keep their own provider/model,
+  and Settings sets the default for NEW sessions.
 - **Friendly provider errors** (not a plan milestone — user request) — new pure
   `electron/agent/errors.js`. `ensureOk` relays the provider's raw body, so a TokenRa
   quota failure surfaced in the transcript as `HTTP 403 Forbidden: {"error":{"message":
