@@ -40,6 +40,30 @@ export function filterSessions(sessions, query) {
     (s.title || '').toLowerCase().includes(q) || (s.cwd || '').toLowerCase().includes(q))
 }
 
+// Distinct project folders, most-recently-used first, each carrying the id of its
+// newest session so a tile can resume straight into it.
+export function recentProjects(sessions, limit = 6) {
+  const byCwd = new Map()
+  for (const s of sessions || []) {
+    const key = (s.cwd || '').toLowerCase()
+    if (!key) continue
+    const seen = byCwd.get(key)
+    if (!seen) {
+      byCwd.set(key, {
+        cwd: s.cwd, name: folderName(s.cwd), count: 1,
+        updatedAt: s.updatedAt || 0, lastSessionId: s.id,
+      })
+    } else {
+      seen.count += 1
+      if ((s.updatedAt || 0) > seen.updatedAt) {
+        seen.updatedAt = s.updatedAt || 0
+        seen.lastSessionId = s.id
+      }
+    }
+  }
+  return [...byCwd.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, limit)
+}
+
 // Last path segment of a working directory, for the per-row project label.
 export function folderName(cwd) {
   if (!cwd) return ''

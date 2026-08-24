@@ -439,6 +439,12 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
   command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
   hour). Raise it if you run long builds or test suites.
+- **New home screen.** Opening aGENTx without a session now shows a dashboard of tiles
+  instead of a single button: your **recent projects** (click one to jump straight back
+  into its latest session), a tile showing which **provider and model** are active with a
+  green/amber/red status dot, and a tile to start a new session. Tiles fade in as the app
+  loads and lift slightly under the cursor — if your system is set to reduce motion, the
+  animation is skipped and the layout is unchanged.
 - **New context panel on the right.** A rail beside the conversation with three tabs.
   **Changes** lists every file the agent created or edited this session, newest first,
   marked `new` or `mod`. **Timeline** shows each turn that touched files, with the files

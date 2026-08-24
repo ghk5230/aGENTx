@@ -90,9 +90,11 @@ src/
   styles.css         entire design system (CSS vars in :root).
   lib/markdown.js    marked v18 + DOMPurify + highlight.js. NOTE: marked v13+ renderer
                      receives token OBJECT: code({text, lang}).
-  lib/sessions.js    PURE (tested): sidebar list organization. bucketFor/groupSessions
+  lib/sessions.js    PURE (tested): session list organization. bucketFor/groupSessions
                      (local-midnight date buckets, BUCKET_ORDER), filterSessions
-                     (title OR cwd substring), folderName (last path segment).
+                     (title OR cwd substring), folderName (last path segment),
+                     recentProjects (distinct cwds, case-insensitive, newest first,
+                     each carrying its newest session id — powers the Home tiles).
   components/
     Icons.jsx        inline SVG icon set.
     Skeleton.jsx     Skeleton (one shimmer block) + SkeletonLines (paragraph stand-in).
@@ -103,6 +105,11 @@ src/
                      FileTree (fs:listDir per expand, skeleton rows on first read).
     Chat.jsx         header (model badge, usage, tabs, rail toggle), transcript,
                      Markdown, ToolCard (status dot + collapse).
+    Home.jsx         no-session screen: tile dashboard over REAL state — recent projects
+                     (lib/sessions.js recentProjects, click resumes that folder's newest
+                     session), active-provider/model tile with an ok|warn|bad status dot,
+                     new-session tile. Skeleton tiles while sessions load. Each tile sets
+                     `--i` for the staggered entrance.
     ContextRail.jsx  right-hand rail (312px, toggled from the chat header). Panels:
                      Changes (files touched, derived from session.checkpoints —
                      prev===null means created), Todo (empty until milestone 1.4),
@@ -335,11 +342,18 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
   spinner, never a bare "Loading…" string. Sites: chat waiting for the first token, file-tree
   dir expansion, sessions list, model-scan results. Skeletons render only on FIRST load of a
   given key (cached dirs re-render instantly). Shimmer is off under prefers-reduced-motion.
-- Design constraints (deliberate, keep them): no gradients — flat `--accent` only (there is no
-  `--grad` var); no decorative animation (the welcome orb and its float keyframes were removed);
-  no emoji/glyph chrome in UI strings (✓/✗/⚠/↩/↻) — status is carried by colored dots and CSS
-  classes, e.g. `.model-dot.ok|.warn` for served-model verification. `@keyframes pulse` is still
-  used by `.status-dot.running`; `shimmer` belongs to skeletons.
+- Design constraints (deliberate, keep them): no gradients — flat `--accent` or a flat rgba
+  tint of it, never a `linear-gradient` (there is no `--grad` var); no emoji/glyph chrome in
+  UI strings (✓/✗/⚠/↩/↻) — status is carried by colored dots and CSS classes, e.g.
+  `.model-dot.ok|.warn` for served-model verification.
+  **Motion policy amended 2026-08-18** (was "no decorative animation" after the welcome orb
+  was removed): motion is now allowed where it tracks state or hierarchy — the Home tiles'
+  staggered `tile-in` entrance (stagger driven by an `--i` custom property set per element in
+  Home.jsx) and their hover lift. It is still NOT allowed as ambient decoration: nothing may
+  loop forever purely for looks. Every animation must sit behind the
+  `prefers-reduced-motion: reduce` guard, which disables entrances and hover transforms while
+  leaving the layout identical. Existing keyframes: `pulse` (`.status-dot.running`), `shimmer`
+  (skeletons), `ctxpulse` (live context meter), `rise` (messages/cards), `tile-in` (Home).
 - Attachment caps: 1MB extracted text per file (attachments.js), 5MB total per message
   (Composer addFiles). Truncation/errors are shown in UI AND injected into the prompt via
   expandChatContent — unsupported/binary files produce an error attachment, never silence.
@@ -367,6 +381,15 @@ unchecked milestone there.
   rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
   clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
   `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
+- **Home tile dashboard** (not a plan milestone — user request) — the no-session welcome
+  screen (logo, one sentence, one button) is replaced by `src/components/Home.jsx`, a tile
+  grid over REAL state: recent projects from the new pure `recentProjects()` helper (distinct
+  cwds, case-insensitive, newest first, each carrying its newest session id so a tile resumes
+  straight into it), an active-provider tile showing provider/model/endpoint with an
+  ok|warn|bad status dot, and a new-session tile. Skeleton tiles cover the sessions load.
+  Motion: staggered `tile-in` entrance driven by a per-element `--i` custom property, plus a
+  hover lift — all behind `prefers-reduced-motion`. This REVERSES the v0.4.2 "no decorative
+  animation" rule; see the amended motion policy in Gotchas. Tests 73 → 78.
 - **Context rail** (three-pane layout; not a plan milestone — user request) — new
   `src/components/ContextRail.jsx`, a 312px right rail toggled from the chat header,
   giving Phase 1's Changes/Todo/Timeline features a home instead of each inventing a

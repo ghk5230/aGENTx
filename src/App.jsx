@@ -5,7 +5,8 @@ import Composer from './components/Composer.jsx'
 import PermissionModal from './components/PermissionModal.jsx'
 import SettingsModal from './components/SettingsModal.jsx'
 import ContextRail from './components/ContextRail.jsx'
-import { TerminalIcon, FolderIcon } from './components/Icons.jsx'
+import Home from './components/Home.jsx'
+import { TerminalIcon } from './components/Icons.jsx'
 
 function itemsFromMessages(messages) {
   const items = []
@@ -351,17 +352,15 @@ export default function App() {
               />
             </>
           ) : (
-            <div className="welcome">
-              <h1>aGENT<span className="logo-x">x</span></h1>
-              <p>A coding agent for local models through Ollama, or any cloud model with an API key.</p>
-              <button className="btn primary big" onClick={newSession}>
-                <FolderIcon size={16} /> Open a project folder
-              </button>
-              <p className="welcome-hint">
-                Providers are configured in Settings: pull any Ollama model by name, or point the
-                OpenAI-compatible provider at NVIDIA NIM, OpenRouter, Groq or LM Studio.
-              </p>
-            </div>
+            <Home
+              sessions={sessions}
+              sessionsLoading={sessionsLoading}
+              settings={settings}
+              ollamaError={ollamaError}
+              onNew={newSession}
+              onSelect={selectSession}
+              onOpenSettings={() => setShowSettings(true)}
+            />
           )}
         </main>
         {session && railOpen && (

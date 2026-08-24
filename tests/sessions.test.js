@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bucketFor, groupSessions, filterSessions, folderName } from '../src/lib/sessions.js'
+import { bucketFor, groupSessions, filterSessions, folderName, recentProjects } from '../src/lib/sessions.js'
 
 // Fixed local-time "now": 2026-07-28, 15:00. Buckets are local-midnight based,
 // so every fixture is built relative to this same local day.
@@ -84,6 +84,45 @@ describe('filterSessions', () => {
   it('survives missing fields and returns [] for no match', () => {
     expect(filterSessions(sessions, 'refactor').map((s) => s.id)).toEqual(['c'])
     expect(filterSessions(sessions, 'zzzz')).toEqual([])
+  })
+})
+
+describe('recentProjects', () => {
+  const sessions = [
+    { id: 'a1', cwd: 'E:\\Projects\\aGENTx', updatedAt: at(2026, 6, 28, 9) },
+    { id: 'a2', cwd: 'E:\\Projects\\aGENTx', updatedAt: at(2026, 6, 28, 14) },
+    { id: 'b1', cwd: '/home/me/website', updatedAt: at(2026, 6, 27) },
+    { id: 'c1', cwd: null, updatedAt: at(2026, 6, 26) },
+  ]
+
+  it('collapses sessions into distinct folders, newest first', () => {
+    const out = recentProjects(sessions)
+    expect(out.map((p) => p.name)).toEqual(['aGENTx', 'website'])
+    expect(out[0].count).toBe(2)
+  })
+
+  it('points at the newest session in each folder', () => {
+    expect(recentProjects(sessions)[0].lastSessionId).toBe('a2')
+  })
+
+  it('skips sessions with no working directory', () => {
+    expect(recentProjects(sessions).some((p) => p.cwd == null)).toBe(false)
+  })
+
+  it('matches folders case-insensitively', () => {
+    const out = recentProjects([
+      { id: 'x', cwd: 'E:\\Projects\\aGENTx', updatedAt: 2 },
+      { id: 'y', cwd: 'e:\\projects\\agentx', updatedAt: 1 },
+    ])
+    expect(out).toHaveLength(1)
+    expect(out[0].count).toBe(2)
+  })
+
+  it('honours the limit and handles empty input', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, cwd: `/p/${i}`, updatedAt: i }))
+    expect(recentProjects(many, 4)).toHaveLength(4)
+    expect(recentProjects([], 4)).toEqual([])
+    expect(recentProjects(undefined, 4)).toEqual([])
   })
 })
 

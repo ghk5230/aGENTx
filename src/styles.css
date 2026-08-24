@@ -530,16 +530,133 @@ select.pill { appearance: none; cursor: pointer; }
 .send-btn:disabled { opacity: 0.35; cursor: default; }
 .send-btn.stop { background: var(--bg-3); border: 1px solid var(--border-strong); color: var(--red); }
 
-/* ---------- welcome ---------- */
+/* ---------- home (tile dashboard) ---------- */
 
-.welcome {
-  flex: 1; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 14px;
-  text-align: center; padding: 24px;
+.home {
+  flex: 1; overflow-y: auto;
+  padding: 40px 32px 32px;
+  display: flex; flex-direction: column; gap: 22px;
+  max-width: 940px; width: 100%; margin: 0 auto;
 }
-.welcome h1 { font-size: 28px; font-weight: 700; }
-.welcome p { color: var(--muted); max-width: 460px; line-height: 1.6; }
-.welcome-hint { font-size: 12.5px; color: var(--faint); }
+
+.home-head h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.4px; }
+.home-head p { color: var(--muted); line-height: 1.6; max-width: 560px; margin-top: 8px; }
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.tile {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 18px; text-align: left;
+  min-height: 132px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.18s, background 0.18s, box-shadow 0.18s;
+}
+.tile:hover {
+  transform: translateY(-3px);
+  background: var(--bg-3);
+  border-color: var(--border-strong);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+}
+.tile:active { transform: translateY(-1px); }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.tile-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 10px;
+  background: var(--bg-3); color: var(--muted);
+  margin-bottom: 4px; transition: color 0.18s, background 0.18s;
+}
+.tile:hover .tile-icon { color: var(--accent); background: var(--bg-hover); }
+
+.tile-title { font-size: 15px; font-weight: 600; }
+.tile-sub { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.tile-label {
+  font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--faint);
+}
+.tile-value { font-size: 15px; font-weight: 600; }
+.tile-model, .tile-endpoint, .tile-path {
+  font-family: var(--mono); font-size: 11px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tile-path { direction: rtl; text-align: left; color: var(--faint); }
+.tile-endpoint { color: var(--faint); }
+
+.tile-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: auto; padding-top: 8px;
+  font-size: 11.5px; color: var(--faint);
+}
+.tile-time { display: inline-flex; align-items: center; gap: 4px; }
+
+.tile-cue {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: auto; padding-top: 8px;
+  font-size: 12px; color: var(--accent);
+}
+
+.tile-status-dot {
+  display: inline-flex; align-items: center; gap: 7px;
+  margin-top: auto; padding-top: 8px; font-size: 11.5px; color: var(--muted);
+}
+.tile-status-dot::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+}
+.tile-status-dot.warn::before { background: var(--yellow); }
+.tile-status-dot.bad::before { background: var(--red); }
+
+.tile-primary {
+  grid-column: span 2;
+  background: rgba(108, 123, 255, 0.09);
+  border-color: rgba(108, 123, 255, 0.28);
+}
+.tile-primary:hover {
+  background: rgba(108, 123, 255, 0.14);
+  border-color: rgba(108, 123, 255, 0.5);
+  box-shadow: 0 12px 30px rgba(108, 123, 255, 0.15);
+}
+.tile-primary .tile-icon { background: rgba(108, 123, 255, 0.16); color: var(--accent); }
+
+.tile-empty, .tile-skel { cursor: default; }
+.tile-empty:hover, .tile-skel:hover { transform: none; box-shadow: none; background: var(--bg-2); }
+.tile-skel { gap: 10px; }
+
+.home-settings {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 9px;
+  font-size: 12.5px; color: var(--muted);
+  border: 1px solid var(--border);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.home-settings:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg-hover); }
+
+/* staggered entrance; --i is set per element in Home.jsx */
+.home-head, .tile, .home-settings {
+  animation: tile-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+@keyframes tile-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 900px) {
+  .tile-primary { grid-column: span 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-head, .tile, .home-settings { animation: none; }
+  .tile:hover, .tile:active { transform: none; box-shadow: none; }
+}
 
 /* ---------- buttons & modals ---------- */
 
