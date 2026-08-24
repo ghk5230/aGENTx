@@ -3,29 +3,15 @@
 // from the agent transcript. Usage accumulates in session.chatUsage.
 import { PROVIDERS, CONFIG_KEYS } from './loop.js'
 import { friendlyError } from './errors.js'
+import { expandChatContent } from './prompt.js'
+
+export { expandChatContent }
 
 const chatSystem = (session) => `You are aGENTx Chat, a helpful general and coding assistant inside the aGENTx desktop app.
-The user's current project folder is ${session.cwd} (for context only).
+${session.cwd ? `The user's current project folder is ${session.cwd} (for context only).` : 'No project folder is open — this is a standalone chat.'}
 You have NO tools in this mode: you cannot read or modify files on disk, browse, or run commands. You CAN analyze the contents of files the user attaches to their messages.
 If the user asks you to change files or run something, tell them to switch to the Agent tab.
 Be clear and concise; use markdown and code blocks where helpful.`
-
-const fmtSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-
-// Expands a stored chat message into plain text for providers: the user's text
-// followed by clearly delimited attachment sections. Exported for tests.
-export function expandChatContent(m) {
-  if (!m.attachments?.length) return m.content
-  const parts = [m.content || '(no message text)', '', 'Attached files:']
-  for (const a of m.attachments) {
-    parts.push('', `===== FILE: ${a.name} (${a.mime}, ${fmtSize(a.size || 0)}) =====`)
-    if (a.error) parts.push(`[file could not be read: ${a.error}]`)
-    else parts.push(a.text || '(empty file)')
-    if (a.truncated) parts.push(`[NOTE: file content truncated at 1 MB — the text above is incomplete]`)
-    parts.push(`===== END FILE: ${a.name} =====`)
-  }
-  return parts.join('\n')
-}
 
 export async function runChatTurn(ctx) {
   const { session, settings, emit, signal, save } = ctx

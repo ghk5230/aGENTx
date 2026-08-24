@@ -39,3 +39,26 @@ describe('expandChatContent', () => {
     expect(out).toContain('(no message text)')
   })
 })
+
+// Agent turns carry attachments too (Chat is not the only mode any more). The
+// transcript keeps the user's words; file text is folded in only for the provider.
+describe('providerMessages (agent path)', () => {
+  it('expands attachments on user messages and strips the raw field', async () => {
+    const { providerMessages } = await import('../electron/agent/loop.js')
+    const out = providerMessages([
+      { role: 'user', content: 'review this', attachments: [{ name: 'a.txt', mime: 'text/plain', size: 12, text: 'HELLO' }] },
+      { role: 'assistant', content: 'ok', toolCalls: [] },
+    ])
+    expect(out[0].content).toContain('review this')
+    expect(out[0].content).toContain('HELLO')
+    expect(out[0].content).toContain('===== FILE: a.txt')
+    expect(out[0].attachments).toBeUndefined()
+    expect(out[1]).toEqual({ role: 'assistant', content: 'ok', toolCalls: [] })
+  })
+
+  it('leaves messages without attachments untouched', async () => {
+    const { providerMessages } = await import('../electron/agent/loop.js')
+    const input = [{ role: 'user', content: 'plain' }]
+    expect(providerMessages(input)[0]).toBe(input[0])
+  })
+})

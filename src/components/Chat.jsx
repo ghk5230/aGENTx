@@ -157,7 +157,12 @@ export default function Chat({
       <header className="chat-header">
         <div className="chat-title">{session.title}</div>
         <div className="seg" role="tablist">
-          <button className={tab === 'agent' ? 'active' : ''} onClick={() => onTab('agent')}>Agent</button>
+          <button
+            className={tab === 'agent' ? 'active' : ''}
+            disabled={!session.cwd}
+            title={session.cwd ? 'Agent — reads and edits files, runs commands' : 'Choose a project folder to use Agent'}
+            onClick={() => onTab('agent')}
+          >Agent</button>
           <button className={tab === 'chat' ? 'active' : ''} onClick={() => onTab('chat')}>Chat</button>
         </div>
         <div className="chat-header-right">
@@ -191,9 +196,11 @@ export default function Chat({
               Undo last edits
             </button>
           )}
-          <button className="cwd-chip" title="Change working directory" onClick={onChangeFolder}>
+          <button className={`cwd-chip ${session.cwd ? '' : 'empty'}`}
+            title={session.cwd ? 'Change working directory' : 'Choose a project folder to unlock Agent mode'}
+            onClick={onChangeFolder}>
             <FolderIcon size={13} />
-            <span>{session.cwd}</span>
+            <span>{session.cwd || 'Choose a folder'}</span>
           </button>
           <button className={`icon-btn rail-toggle ${railOpen ? 'on' : ''}`}
             title={railOpen ? 'Hide context panel' : 'Show context panel'} onClick={onToggleRail}>

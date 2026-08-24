@@ -439,6 +439,13 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
   command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
   hour). Raise it if you run long builds or test suites.
+- **You can attach files in the Agent tab now.** The paperclip and drag-and-drop used to
+  work only in Chat. Attach a spec, a log or an error dump and ask the agent to act on it —
+  the file content goes to the model, while your message stays readable in the transcript.
+- **Chat no longer needs a project folder.** The home screen has a **Just chat** tile that
+  starts a conversation immediately. The Agent tab stays locked in those sessions until you
+  attach a folder with the **Choose a folder** button in the header — Agent needs a
+  workspace to read and write inside, Chat does not.
 - **Fixed: searching the model list no longer hides matching models.** The search box
   matches word by word instead of requiring an exact run of characters, so typing
   `nemotron ultra` (or just `550`) finds `nvidia/nemotron-3-ultra-550b-a55b` — previously

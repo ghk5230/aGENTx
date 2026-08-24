@@ -67,6 +67,10 @@ electron/
     chat.js          runChatTurn(): Chat tab. tools:[] always, no permissions, history in
                      session.chatMessages, usage in session.chatUsage. expandChatContent()
                      (exported, tested) turns attachments into delimited prompt sections.
+    prompt.js        PURE: expandChatContent() folds a message's attachments into
+                     delimited prompt sections. Lives here, NOT in chat.js, because
+                     loop.js needs it too and chat.js imports loop.js (cycle).
+                     chat.js re-exports it for existing callers/tests.
     compact.js       PURE: pickCompactionCut (safe user-boundary cut), summaryRequest,
                      compactedMessage. Used by loop.js maybeCompact (85% trigger).
     errors.js        PURE: friendlyError() maps raw provider failures (ensureOk throws
@@ -167,7 +171,7 @@ Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal
 |---|---|---|
 | getSettings/saveSettings | settings:get/save | |
 | listSessions/createSession/getSession/deleteSession/updateSession | sessions:* | update patch keys: title/provider/model/cwd |
-| sendMessage(sessionId,text,opts) | chat:send | opts:{team:true} -> runTeamTurn; opts:{mode:'chat', attachments?} -> runChatTurn (msg goes to chatMessages); returns {error} if a turn is already running (agent+chat share the per-session lock) |
+| sendMessage(sessionId,text,opts) | chat:send | opts:{team:true} -> runTeamTurn; opts:{attachments?} works in BOTH modes; opts:{mode:'chat'} -> runChatTurn (msg goes to chatMessages); returns {error} if a turn is already running (agent+chat share the per-session lock) |
 | pickChatFiles() | chat:pickFiles | dialog + read + extract in main; returns attachment objects |
 | readChatFiles(paths) | chat:readFiles | read + extract given absolute paths (drag/drop) |
 | getPathForFile(file) | (preload only) | webUtils.getPathForFile — dropped File objects have no .path in modern Electron |
@@ -391,6 +395,18 @@ unchecked milestone there.
   rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
   clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
   `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
+- **Attachments in Agent mode + chat without a project** (user request) — Agent turns
+  now accept file attachments: the composer's Attach button and drag-and-drop are no
+  longer Chat-only, `chat:send` stores `attachments` on the agent message the same way it
+  always did for chat, and loop.js expands them via the new exported `providerMessages()`
+  when building the provider payload — so the transcript keeps the user's words while the
+  model sees the file text. `expandChatContent` moved out of chat.js into the new pure
+  `electron/agent/prompt.js`; loop.js importing it from chat.js would have created a
+  loop.js ↔ chat.js cycle (chat.js imports PROVIDERS from loop.js). chat.js re-exports it.
+  Separately, Chat no longer requires a project: the Home "Just chat" tile creates a
+  session with an empty cwd, selectSession opens such sessions on the Chat tab, the Agent
+  tab is disabled until a folder is attached (via the cwd chip, which reads "Choose a
+  folder"), and the chat system prompt no longer claims a folder is open. Tests 99 → 101.
 - **Fix: model filter hid models it should have matched** (user-reported) — ModelMenu
   filtered with `name.toLowerCase().includes(query)`. Filtering `nemotron-ultra` therefore
   matched `llama-3.1-nemotron-ultra-253b` but NOT `nvidia/nemotron-3-ultra-550b-a55b`,

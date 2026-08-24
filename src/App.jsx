@@ -13,7 +13,7 @@ function itemsFromMessages(messages) {
   const toolResults = new Map()
   for (const m of messages) if (m.role === 'tool') toolResults.set(m.toolCallId, m.content)
   for (const m of messages) {
-    if (m.role === 'user') items.push({ kind: 'user', text: m.content })
+    if (m.role === 'user') items.push({ kind: 'user', text: m.content, attachments: m.attachments })
     else if (m.role === 'assistant') {
       if (m.team) {
         items.push({
@@ -226,7 +226,7 @@ export default function App() {
     setAgentCtx(s.lastContext?.agent || 0)
     setChatCtx(s.lastContext?.chat || 0)
     setServedModel(null)
-    setTab('agent')
+    setTab(s.cwd ? 'agent' : 'chat')
     setStreamText('')
     streamBuf.current = ''
     setRunning(false)
@@ -237,6 +237,14 @@ export default function App() {
     const folder = await window.agentx.pickFolder()
     if (!folder) return
     const s = await window.agentx.createSession({ cwd: folder })
+    await refreshSessions()
+    await selectSession(s.id)
+  }
+
+  // Chat needs no workspace, so it can start without picking a folder. The session
+  // is created with an empty cwd; Agent stays locked until a folder is attached.
+  async function newChatSession() {
+    const s = await window.agentx.createSession({ cwd: '' })
     await refreshSessions()
     await selectSession(s.id)
   }
@@ -262,7 +270,7 @@ export default function App() {
     if (!session || running) return
     const isChat = opts?.mode === 'chat'
     if (isChat) setChatItems((its) => [...its, { kind: 'user', text, attachments: opts.attachments }])
-    else setItems((its) => [...its, { kind: 'user', text }])
+    else setItems((its) => [...its, { kind: 'user', text, attachments: opts.attachments }])
     setRunning(true)
     setTurnMode(isChat ? 'chat' : 'agent')
     const r = await window.agentx.sendMessage(session.id, text, opts)
@@ -360,6 +368,7 @@ export default function App() {
               settings={settings}
               ollamaError={ollamaError}
               onNew={newSession}
+              onNewChat={newChatSession}
               onSelect={selectSession}
               onOpenSettings={() => setShowSettings(true)}
             />

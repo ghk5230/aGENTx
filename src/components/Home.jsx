@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FolderIcon, PlusIcon, GearIcon, TerminalIcon, ClockIcon } from './Icons.jsx'
+import { FolderIcon, PlusIcon, GearIcon, TerminalIcon, ClockIcon, MessageIcon } from './Icons.jsx'
 import { Skeleton } from './Skeleton.jsx'
 import { recentProjects } from '../lib/sessions.js'
 
@@ -34,7 +34,7 @@ function activeModel(settings) {
 }
 
 export default function Home({
-  sessions, sessionsLoading, settings, ollamaError, onNew, onSelect, onOpenSettings,
+  sessions, sessionsLoading, settings, ollamaError, onNew, onNewChat, onSelect, onOpenSettings,
 }) {
   const projects = useMemo(() => recentProjects(sessions, 6), [sessions])
   const provider = settings?.defaultProvider
@@ -62,7 +62,14 @@ export default function Home({
           <span className="tile-cue"><FolderIcon size={13} /> Choose folder</span>
         </button>
 
-        <button className="tile tile-status" style={{ '--i': 2 }} onClick={onOpenSettings}>
+        <button className="tile" style={{ '--i': 2 }} onClick={onNewChat}>
+          <span className="tile-icon"><MessageIcon size={18} /></span>
+          <span className="tile-title">Just chat</span>
+          <span className="tile-sub">Ask questions or analyse files. No project folder needed.</span>
+          <span className="tile-cue">Start chatting</span>
+        </button>
+
+        <button className="tile tile-status" style={{ '--i': 3 }} onClick={onOpenSettings}>
           <span className="tile-icon"><TerminalIcon size={18} /></span>
           <span className="tile-label">Active provider</span>
           <span className="tile-value">{PROVIDER_LABEL[provider] || '—'}</span>
@@ -72,7 +79,7 @@ export default function Home({
         </button>
 
         {sessionsLoading && [0, 1, 2].map((i) => (
-          <div key={i} className="tile tile-skel" style={{ '--i': 3 + i }}>
+          <div key={i} className="tile tile-skel" style={{ '--i': 4 + i }}>
             <Skeleton w={30} h={30} radius={9} />
             <Skeleton w="62%" h={12} />
             <Skeleton w="40%" h={9} />
@@ -83,7 +90,7 @@ export default function Home({
           <button
             key={p.cwd}
             className="tile tile-project"
-            style={{ '--i': 3 + i }}
+            style={{ '--i': 4 + i }}
             title={p.cwd}
             onClick={() => onSelect(p.lastSessionId)}
           >
@@ -98,7 +105,7 @@ export default function Home({
         ))}
 
         {!sessionsLoading && projects.length === 0 && (
-          <div className="tile tile-empty" style={{ '--i': 3 }}>
+          <div className="tile tile-empty" style={{ '--i': 4 }}>
             <span className="tile-sub">
               Projects you open will appear here so you can jump back into them.
             </span>

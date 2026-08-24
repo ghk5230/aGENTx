@@ -78,13 +78,13 @@ ipcMain.handle('chat:send', (_e, { sessionId, text, team, mode, attachments: att
   const settings = store.loadSettings()
 
   const chatMode = mode === 'chat'
-  if (chatMode) {
-    const msg = { role: 'user', content: text }
-    if (Array.isArray(atts) && atts.length) msg.attachments = atts
-    session.chatMessages.push(msg)
-  } else {
-    session.messages.push({ role: 'user', content: text })
-  }
+  // Attachments ride on the stored message in BOTH modes; the runners expand them
+  // into prompt text at call time (see expandChatContent) so the transcript keeps
+  // the user's actual words rather than a wall of file content.
+  const msg = { role: 'user', content: text }
+  if (Array.isArray(atts) && atts.length) msg.attachments = atts
+  if (chatMode) session.chatMessages.push(msg)
+  else session.messages.push(msg)
   if (session.title === 'New session') session.title = text.slice(0, 48)
   store.saveSession(session)
 

@@ -159,7 +159,6 @@ export default function Composer({
   async function onDrop(e) {
     e.preventDefault()
     setDragOver(false)
-    if (!isChat) return
     const paths = [...e.dataTransfer.files]
       .map((f) => { try { return window.agentx.getPathForFile(f) } catch { return null } })
       .filter(Boolean)
@@ -191,9 +190,14 @@ export default function Composer({
       onSend(t, { mode: 'chat', ...(atts.length ? { attachments: atts } : {}) })
       return
     }
-    if (!t) return
+    if (!t && !attachments.length) return
     setText('')
-    onSend(t, team && settings.teamEnabled !== false ? { team: true } : undefined)
+    const atts = attachments
+    setAttachments([])
+    onSend(t, {
+      ...(team && settings.teamEnabled !== false ? { team: true } : {}),
+      ...(atts.length ? { attachments: atts } : {}),
+    })
   }
 
   function onKeyDown(e) {
@@ -216,11 +220,11 @@ export default function Composer({
     <div className="composer">
       <div
         className={`composer-box ${dragOver ? 'drag-over' : ''}`}
-        onDragOver={(e) => { if (isChat) { e.preventDefault(); setDragOver(true) } }}
+        onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
       >
-        {isChat && attachments.length > 0 && (
+        {attachments.length > 0 && (
           <div className="att-row composer-atts">
             {attachments.map((a, i) => (
               <span key={a.id || i} className={`att-chip ${a.error ? 'error' : ''}`} title={a.error || a.name}>
@@ -241,7 +245,7 @@ export default function Composer({
           rows={1}
           placeholder={isChat
             ? 'Chat — ask anything, attach files with the clip or drag & drop…'
-            : 'Message the agent… (Enter to send, Shift+Enter for a new line)'}
+            : 'Message the agent — attach files with the clip or drag & drop…'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
         />
@@ -276,11 +280,9 @@ export default function Composer({
               />
             )}
           </div>
-          {isChat && (
-            <button className="pill att-btn" title="Attach files (text, code, PDF, DOCX)" onClick={pickFiles}>
-              <PaperclipIcon size={13} /> Attach
-            </button>
-          )}
+          <button className="pill att-btn" title="Attach files (text, code, PDF, DOCX)" onClick={pickFiles}>
+            <PaperclipIcon size={13} /> Attach
+          </button>
           {!isChat && settings.teamEnabled !== false && (
             <button
               className={`pill team-toggle ${team ? 'on' : ''}`}
@@ -294,7 +296,7 @@ export default function Composer({
           {running ? (
             <button className="send-btn stop" title="Stop" onClick={onStop}><StopIcon size={16} /></button>
           ) : (
-            <button className="send-btn" title="Send" disabled={!text.trim() && !(isChat && attachments.length)} onClick={submit}><SendIcon size={15} /></button>
+            <button className="send-btn" title="Send" disabled={!text.trim() && !attachments.length} onClick={submit}><SendIcon size={15} /></button>
           )}
         </div>
       </div>

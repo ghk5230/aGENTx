@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import { TOOL_DEFS, TOOL_NAMES, READ_ONLY_TOOLS, executeTool, buildPermissionPreview, permissionScope, matchesAllowRule, resolveSafe, ACTIVE_SHELL } from './tools.js'
 import { pickCompactionCut, summaryRequest, compactedMessage } from './compact.js'
 import { friendlyError } from './errors.js'
+import { expandChatContent } from './prompt.js'
 import { contextWindowFor } from '../../src/lib/context.js'
 import * as ollama from '../providers/ollama.js'
 import * as openaiCompat from '../providers/openai.js'
@@ -30,6 +31,14 @@ You accomplish tasks by calling tools. Guidelines:
 - Be concise. When the task is done, briefly summarize what you changed.`
 }
 
+// User messages may carry attachments; providers only understand plain content, so
+// file text is folded in here rather than being stored in the transcript.
+export function providerMessages(messages) {
+  return messages.map((m) => (m.role === 'user' && m.attachments?.length
+    ? { ...m, content: expandChatContent(m), attachments: undefined }
+    : m))
+}
+
 export async function runTurn(ctx) {
   const { session, settings, emit, signal, save } = ctx
   const provider = PROVIDERS[session.provider]
@@ -52,7 +61,7 @@ export async function runTurn(ctx) {
       let text = ''
       let toolCalls = []
       const gen = provider.chat({
-        messages: session.messages,
+        messages: providerMessages(session.messages),
         tools: TOOL_DEFS,
         model: session.model,
         system: systemPrompt(session),

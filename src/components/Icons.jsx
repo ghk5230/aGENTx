@@ -22,3 +22,4 @@ export const PanelIcon = (p) => <I {...p}><rect x="3" y="3" width="18" height="1
 export const ClockIcon = (p) => <I {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></I>
 export const ListIcon = (p) => <I {...p}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></I>
 export const DiffIcon = (p) => <I {...p}><path d="M12 3v6M9 6h6" /><path d="M9 18h6" /><rect x="3" y="3" width="18" height="18" rx="2" /></I>
+export const MessageIcon = (p) => <I {...p}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></I>

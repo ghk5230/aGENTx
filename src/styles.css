@@ -881,3 +881,8 @@ select.pill { appearance: none; cursor: pointer; }
 .rail-turn-file.more { direction: ltr; color: var(--faint); }
 
 .rail-toggle.on { color: var(--accent); }
+
+.seg button:disabled { opacity: 0.4; cursor: default; }
+.seg button:disabled:hover { background: none; color: inherit; }
+.cwd-chip.empty { color: var(--accent); border-color: rgba(108, 123, 255, 0.35); }
+.cwd-chip.empty span { direction: ltr; }
