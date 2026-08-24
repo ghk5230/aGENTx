@@ -95,6 +95,9 @@ src/
   styles.css         entire design system (CSS vars in :root).
   lib/markdown.js    marked v18 + DOMPurify + highlight.js. NOTE: marked v13+ renderer
                      receives token OBJECT: code({text, lang}).
+  lib/models.js      PURE (tested): matchesModelQuery/filterModels for the composer's model
+                     list. Token-based, NOT substring — "nemotron-ultra" must match
+                     "nvidia/nemotron-3-ultra-550b-a55b" despite the "3-" in between.
   lib/sessions.js    PURE (tested): session list organization. bucketFor/groupSessions
                      (local-midnight date buckets, BUCKET_ORDER), filterSessions
                      (title OR cwd substring), folderName (last path segment),
@@ -391,6 +394,13 @@ unchecked milestone there.
   rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
   clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
   `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
+- **Fix: model filter hid models it should have matched** (user-reported) — ModelMenu
+  filtered with `name.toLowerCase().includes(query)`. Filtering `nemotron-ultra` therefore
+  matched `llama-3.1-nemotron-ultra-253b` but NOT `nvidia/nemotron-3-ultra-550b-a55b`,
+  because of the `3-` between the two words — so the model the user had just configured
+  looked absent while a different one appeared. New pure `src/lib/models.js` splits the
+  query into tokens and requires each to appear anywhere in the id, making vendor naming
+  irrelevant (`nemotron ultra`, `ultra nemotron`, `550` all match). Tests 89 → 99.
 - **Fix: saved compat model missing from the model menu** (user-reported) — the renderer
   called `saveSettings(next)` then `setSettings(next)`, keeping the object the Settings modal
   built. That object carries a stale `openaiCompat`, because the modal edits

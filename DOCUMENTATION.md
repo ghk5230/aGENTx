@@ -439,6 +439,10 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
   command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
   hour). Raise it if you run long builds or test suites.
+- **Fixed: searching the model list no longer hides matching models.** The search box
+  matches word by word instead of requiring an exact run of characters, so typing
+  `nemotron ultra` (or just `550`) finds `nvidia/nemotron-3-ultra-550b-a55b` — previously
+  the hyphenated `3-` in the middle of the name made it disappear from the results.
 - **Fixed: a model saved in Settings now appears in the model picker immediately.**
   Previously you had to restart the app before a newly saved OpenAI-compatible model showed
   up in the composer's model list. Note that Settings sets the default for *new* sessions —

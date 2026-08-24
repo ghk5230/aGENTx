@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SendIcon, StopIcon, UsersIcon, ChevronIcon, PaperclipIcon, XIcon } from './Icons.jsx'
+import { filterModels } from '../lib/models.js'
 
 const PROVIDER_LABELS = { ollama: 'Ollama', 'openai-compat': 'OpenAI-compatible', anthropic: 'Anthropic' }
 const MAX_TOTAL_ATTACH_TEXT = 5 * 1024 * 1024 // 5 MB extracted text per message
@@ -48,7 +49,6 @@ function ModelMenu({ session, settings, models, compatModels, onPick, onClose, o
 
   const isOllama = session.provider === 'ollama'
   const isCompat = session.provider === 'openai-compat'
-  const lf = filter.toLowerCase()
 
   // Build the list: Ollama = installed models; OpenAI-compatible = LIVE list from
   // the provider's /models endpoint (curated fallback if that failed); Anthropic =
@@ -72,7 +72,7 @@ function ModelMenu({ session, settings, models, compatModels, onPick, onClose, o
   const pinned = [session.model, isCompat ? settings?.openaiCompat?.model : session.provider === 'anthropic' ? settings?.anthropic?.model : null]
     .filter((n, i, arr) => n && arr.indexOf(n) === i && !base.some((m) => m.name === n))
     .map((name) => ({ name }))
-  const list = [...pinned, ...base].filter((m) => m.name.toLowerCase().includes(lf)).slice(0, 200)
+  const list = filterModels([...pinned, ...base], filter).slice(0, 200)
   const custom = filter.trim()
 
   return (
