@@ -69,6 +69,11 @@ electron/
                      (exported, tested) turns attachments into delimited prompt sections.
     compact.js       PURE: pickCompactionCut (safe user-boundary cut), summaryRequest,
                      compactedMessage. Used by loop.js maybeCompact (85% trigger).
+    errors.js        PURE: friendlyError() maps raw provider failures (ensureOk throws
+                     `HTTP <status>: <body>`, often non-English JSON) to actionable text —
+                     out of credit, bad key, rate limit, unknown model, 5xx, unreachable
+                     host, no tool support. Appends the provider's own message so the
+                     failure stays diagnosable. Used by loop.js, chat.js AND team.js.
     shell.js         PURE (no electron): getShell() picks the run_command shell per
                      platform (pwsh > powershell on win32; $SHELL > /bin/bash on POSIX),
                      spawnArgsFor() appends the command last, clampTimeoutSec() bounds
@@ -378,6 +383,15 @@ unchecked milestone there.
   rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
   clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
   `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
+- **Friendly provider errors** (not a plan milestone — user request) — new pure
+  `electron/agent/errors.js`. `ensureOk` relays the provider's raw body, so a TokenRa
+  quota failure surfaced in the transcript as `HTTP 403 Forbidden: {"error":{"message":
+  "用户额度不足…"}}`. friendlyError() now maps the common cases (insufficient credit,
+  rejected key, rate limit, unknown model, 5xx, unreachable host) to actionable English
+  and appends the provider's own message rather than hiding it. The one-off
+  "does not support tools" branch that lived inline in loop.js moved here, and chat.js
+  and team.js — which previously passed raw errors straight through — now use it too.
+  Tests 78 → 87.
 - **Home tile dashboard** (not a plan milestone — user request) — the no-session welcome
   screen (logo, one sentence, one button) is replaced by `src/components/Home.jsx`, a tile
   grid over REAL state: recent projects from the new pure `recentProjects()` helper (distinct

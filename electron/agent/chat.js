@@ -2,6 +2,7 @@
 // no shell, no permissions. History lives in session.chatMessages, separate
 // from the agent transcript. Usage accumulates in session.chatUsage.
 import { PROVIDERS, CONFIG_KEYS } from './loop.js'
+import { friendlyError } from './errors.js'
 
 const chatSystem = (session) => `You are aGENTx Chat, a helpful general and coding assistant inside the aGENTx desktop app.
 The user's current project folder is ${session.cwd} (for context only).
@@ -73,7 +74,7 @@ export async function runChatTurn(ctx) {
     if (err?.name === 'AbortError' || signal.aborted) {
       emit({ type: 'error', message: 'Cancelled.', cancelled: true })
     } else {
-      emit({ type: 'error', message: String(err?.message || err) })
+      emit({ type: 'error', message: friendlyError(err, { model: session.model, provider: session.provider }) })
     }
   } finally {
     session.updatedAt = Date.now()

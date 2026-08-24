@@ -4,6 +4,7 @@
 import os from 'node:os'
 import { TOOL_DEFS, READ_ONLY_TOOLS, executeTool } from './tools.js'
 import { PROVIDERS, CONFIG_KEYS } from './loop.js'
+import { friendlyError } from './errors.js'
 
 const ROLES = [
   ['Architect', 'system design, structure, and long-term maintainability'],
@@ -170,7 +171,7 @@ export async function runTeamTurn(ctx) {
     if (err?.name === 'AbortError' || signal.aborted) {
       emit({ type: 'error', message: 'Cancelled.', cancelled: true })
     } else {
-      emit({ type: 'error', message: String(err?.message || err) })
+      emit({ type: 'error', message: friendlyError(err, { model: session.model, provider: session.provider }) })
     }
   } finally {
     session.updatedAt = Date.now()

@@ -2,6 +2,7 @@ import os from 'node:os'
 import fs from 'node:fs/promises'
 import { TOOL_DEFS, TOOL_NAMES, READ_ONLY_TOOLS, executeTool, buildPermissionPreview, permissionScope, matchesAllowRule, resolveSafe, ACTIVE_SHELL } from './tools.js'
 import { pickCompactionCut, summaryRequest, compactedMessage } from './compact.js'
+import { friendlyError } from './errors.js'
 import { contextWindowFor } from '../../src/lib/context.js'
 import * as ollama from '../providers/ollama.js'
 import * as openaiCompat from '../providers/openai.js'
@@ -93,10 +94,8 @@ export async function runTurn(ctx) {
   } catch (err) {
     if (err?.name === 'AbortError' || signal.aborted) {
       emit({ type: 'error', message: 'Cancelled.', cancelled: true })
-    } else if (/does not support tools/i.test(String(err?.message))) {
-      emit({ type: 'error', message: `The model "${session.model}" can't use tools, which Agent mode requires. Pick a tool-capable model (e.g. qwen2.5-coder, llama3.1) — or use the Chat tab, which needs no tools.` })
     } else {
-      emit({ type: 'error', message: String(err?.message || err) })
+      emit({ type: 'error', message: friendlyError(err, { model: session.model, provider: session.provider }) })
     }
   } finally {
     session.updatedAt = Date.now()

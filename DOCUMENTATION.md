@@ -439,6 +439,12 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
   command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
   hour). Raise it if you run long builds or test suites.
+- **Clearer errors when a provider refuses.** Failures used to appear as a raw HTTP
+  status and whatever the server sent back — sometimes JSON, sometimes not in English.
+  aGENTx now explains the common ones in plain terms: the account is out of credit, the
+  API key was rejected, the key is being rate-limited, the model id is unknown, the
+  provider is down, or the host is unreachable. The provider's original message is still
+  shown underneath, so nothing is hidden.
 - **New home screen.** Opening aGENTx without a session now shows a dashboard of tiles
   instead of a single button: your **recent projects** (click one to jump straight back
   into its latest session), a tile showing which **provider and model** are active with a
