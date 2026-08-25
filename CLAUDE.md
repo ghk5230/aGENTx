@@ -195,7 +195,7 @@ Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal
 | tool_start | callId,name,args | item status -> running |
 | tool_end | callId,ok,output(≤4000ch) | status -> done/error, attach output |
 | permission_request | permId,callId,name,args,preview | show modal. preview.kind: 'diff'{path,oldText,newText} \| 'command'{command} \| 'text'{text} |
-| usage | usage{input,output}, context | update badge; context = THIS call's in+out tokens → feeds the context meter (per-mode) |
+| usage | usage{input,output}, context, estimated? | update badge; context = THIS call's in+out tokens → feeds the context meter (per-mode). `estimated:true` when the provider reported no usage and it was approximated from text length — renderer shows a `~` prefix |
 | model_info | model | server-reported model id → ✓/⚠ on the header model badge (mismatch = warn) |
 | compact_start | | push info item "summarizing older conversation…" |
 | compact_end | dropped \| failed | push info item (success: N messages compacted; failure: continuing with full history) |
@@ -398,6 +398,15 @@ unchecked milestone there.
   rendered in the modal header). Timeout became `settings.commandTimeoutSec` (default 120,
   clamped 5–3600, editable in Settings → Behavior → Commands) and result output is prefixed
   `[<shell>] exit N` / `timed out after Ns` / `cancelled`. Tests 45 → 59.
+- **Usage always visible, estimated when the provider is silent** (user request) — the
+  token badge and context meter only appeared when the provider reported usage, and many
+  OpenAI-compatible gateways ignore `stream_options.include_usage`, so both stayed blank —
+  most noticeably in Chat. loop.js and chat.js now track whether a `usage` event arrived and,
+  if none did, emit one built from `estimateUsage()` (new, in the already-shared pure
+  `src/lib/context.js`): ~4 chars per token over the system prompt, every outbound message,
+  and tool-call args. The event carries `estimated: true`, which the renderer keeps per tab
+  and renders as a `~` prefix plus an explanatory tooltip — an approximation must never look
+  like a measurement. Tests 101 → 104.
 - **Attachments in Agent mode + chat without a project** (user request) — Agent turns
   now accept file attachments: the composer's Attach button and drag-and-drop are no
   longer Chat-only, `chat:send` stores `attachments` on the agent message the same way it

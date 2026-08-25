@@ -24,6 +24,25 @@ export function contextWindowFor(session, settings) {
   return 128_000
 }
 
+// Rough token count for providers that never report usage (many OpenAI-compatible
+// gateways silently ignore stream_options.include_usage). ~4 chars per token is the
+// usual English/code approximation — good enough for a meter, never billing.
+const tokensForChars = (chars) => Math.max(0, Math.ceil(chars / 4))
+export const estimateTokens = (text) => tokensForChars(String(text ?? '').length)
+
+// Input side of an estimate: the system prompt plus every message actually sent.
+// Attachment text is already folded into content by the time this is called.
+export function estimateUsage(messages, system, replyText) {
+  let chars = String(system ?? '').length
+  for (const m of messages || []) {
+    chars += String(m?.content ?? '').length
+    for (const c of m?.toolCalls || []) {
+      chars += String(c?.name ?? '').length + JSON.stringify(c?.args ?? {}).length
+    }
+  }
+  return { input: tokensForChars(chars), output: estimateTokens(replyText) }
+}
+
 export const fmtK = (n) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
   : n >= 1000 ? `${Math.round(n / 1000)}k`

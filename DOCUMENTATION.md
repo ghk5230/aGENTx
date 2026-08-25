@@ -439,6 +439,11 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - **The command timeout is configurable.** Settings → Behavior → Commands sets how long a
   command may run before it is stopped (default 120 seconds, anywhere from 5 seconds to an
   hour). Raise it if you run long builds or test suites.
+- **Token usage now always shows, in both tabs.** Some providers never report how many
+  tokens a request used, which left the token count and the context meter empty. aGENTx now
+  falls back to an estimate based on text length, shown with a `~` prefix (for example
+  `chat · ~1,240 tok`) so you can tell an approximation from a real count. Hover it for the
+  explanation.
 - **You can attach files in the Agent tab now.** The paperclip and drag-and-drop used to
   work only in Chat. Attach a spec, a log or an error dump and ask the agent to act on it —
   the file content goes to the model, while your message stays readable in the transcript.

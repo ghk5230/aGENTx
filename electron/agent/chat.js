@@ -4,6 +4,7 @@
 import { PROVIDERS, CONFIG_KEYS } from './loop.js'
 import { friendlyError } from './errors.js'
 import { expandChatContent } from './prompt.js'
+import { estimateUsage } from '../../src/lib/context.js'
 
 export { expandChatContent }
 
@@ -31,6 +32,7 @@ export async function runChatTurn(ctx) {
         : { role: 'assistant', content: m.content },
     )
     let text = ''
+    let reportedUsage = false
     const gen = provider.chat({
       messages,
       tools: [],
@@ -46,12 +48,23 @@ export async function runChatTurn(ctx) {
       } else if (ev.type === 'meta') {
         emit({ type: 'model_info', model: ev.model })
       } else if (ev.type === 'usage') {
+        reportedUsage = true
         session.chatUsage.input += ev.input
         session.chatUsage.output += ev.output
         const context = ev.input + ev.output
         session.lastContext = { ...(session.lastContext || {}), chat: context }
         emit({ type: 'usage', usage: session.chatUsage, context })
       }
+    }
+    // Many OpenAI-compatible gateways ignore stream_options.include_usage, leaving the
+    // meter blank. Fall back to a character-based estimate so usage is always visible.
+    if (!reportedUsage) {
+      const est = estimateUsage(messages, chatSystem(session), text)
+      session.chatUsage.input += est.input
+      session.chatUsage.output += est.output
+      const context = est.input + est.output
+      session.lastContext = { ...(session.lastContext || {}), chat: context }
+      emit({ type: 'usage', usage: session.chatUsage, context, estimated: true })
     }
     const message = { role: 'assistant', content: text }
     session.chatMessages.push(message)

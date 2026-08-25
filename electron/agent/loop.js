@@ -4,7 +4,7 @@ import { TOOL_DEFS, TOOL_NAMES, READ_ONLY_TOOLS, executeTool, buildPermissionPre
 import { pickCompactionCut, summaryRequest, compactedMessage } from './compact.js'
 import { friendlyError } from './errors.js'
 import { expandChatContent } from './prompt.js'
-import { contextWindowFor } from '../../src/lib/context.js'
+import { contextWindowFor, estimateUsage } from '../../src/lib/context.js'
 import * as ollama from '../providers/ollama.js'
 import * as openaiCompat from '../providers/openai.js'
 import * as anthropic from '../providers/anthropic.js'
@@ -60,8 +60,10 @@ export async function runTurn(ctx) {
     for (let i = 0; i < MAX_ITERATIONS; i++) {
       let text = ''
       let toolCalls = []
+      let reportedUsage = false
+      const outbound = providerMessages(session.messages)
       const gen = provider.chat({
-        messages: providerMessages(session.messages),
+        messages: outbound,
         tools: TOOL_DEFS,
         model: session.model,
         system: systemPrompt(session),
@@ -77,6 +79,7 @@ export async function runTurn(ctx) {
         } else if (ev.type === 'meta') {
           emit({ type: 'model_info', model: ev.model })
         } else if (ev.type === 'usage') {
+          reportedUsage = true
           session.usage.input += ev.input
           session.usage.output += ev.output
           // Context = this call's prompt+completion tokens ≈ how full the window is.
@@ -84,6 +87,16 @@ export async function runTurn(ctx) {
           session.lastContext = { ...(session.lastContext || {}), agent: context }
           emit({ type: 'usage', usage: session.usage, context })
         }
+      }
+      // Same fallback as chat.js: a provider that never reports usage would otherwise
+      // leave both the token badge and the context meter permanently empty.
+      if (!reportedUsage) {
+        const est = estimateUsage(outbound, systemPrompt(session), text)
+        session.usage.input += est.input
+        session.usage.output += est.output
+        const context = est.input + est.output
+        session.lastContext = { ...(session.lastContext || {}), agent: context }
+        emit({ type: 'usage', usage: session.usage, context, estimated: true })
       }
       const assistantMsg = { role: 'assistant', content: text, toolCalls }
       session.messages.push(assistantMsg)

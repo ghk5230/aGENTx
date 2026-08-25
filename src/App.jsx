@@ -61,6 +61,8 @@ export default function App() {
   const [chatUsage, setChatUsage] = useState({ input: 0, output: 0 })
   const [agentCtx, setAgentCtx] = useState(0)
   const [chatCtx, setChatCtx] = useState(0)
+  // true when the provider never reported usage and we fell back to an estimate
+  const [usageEstimated, setUsageEstimated] = useState({ agent: false, chat: false })
   const [servedModel, setServedModel] = useState(null) // model id the server last reported
   const [compatModels, setCompatModels] = useState([])
   const [showSettings, setShowSettings] = useState(false)
@@ -191,6 +193,7 @@ export default function App() {
             setUsage({ ...ev.usage })
             if (ev.context != null) setAgentCtx(ev.context)
           }
+          setUsageEstimated((u) => ({ ...u, [isChat ? 'chat' : 'agent']: !!ev.estimated }))
           break
         case 'error':
           flushStream()
@@ -346,6 +349,7 @@ export default function App() {
                 streamText={streamText} turnMode={turnMode}
                 running={running} usage={usage} chatUsage={chatUsage}
                 agentCtx={agentCtx} chatCtx={chatCtx} servedModel={servedModel}
+                usageEstimated={usageEstimated}
                 canUndo={!running && (session.checkpoints?.length > 0)}
                 onUndo={undoLastTurn}
                 onChangeFolder={changeFolder}

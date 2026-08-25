@@ -99,14 +99,17 @@ function AttachmentChips({ attachments }) {
 }
 
 // Claude Code-style context meter: fill bar + percent of the model's window.
-function ContextMeter({ used, window: win, live }) {
+function ContextMeter({ used, window: win, live, estimated }) {
   if (!used) return null
   const pct = Math.min(100, Math.round((used / win) * 100))
   const level = pct >= 85 ? 'hot' : pct >= 60 ? 'warm' : ''
   return (
     <span
       className={`ctx-badge ${level} ${live ? 'live' : ''}`}
-      title={`Context window: ~${used.toLocaleString()} of ${win.toLocaleString()} tokens used (${pct}%)\nMeasured from the last request; the window size for cloud models is a best-effort estimate.`}
+      title={`Context window: ~${used.toLocaleString()} of ${win.toLocaleString()} tokens used (${pct}%)\n` +
+        (estimated
+          ? 'Token counts are estimated — this provider does not report them.'
+          : 'Measured from the last request; the window size for cloud models is a best-effort estimate.')}
     >
       <span className="ctx-bar"><span style={{ width: `${pct}%` }} /></span>
       {pct}% · {fmtK(used)}/{fmtK(win)}
@@ -124,7 +127,7 @@ const modelsMatch = (a, b) => {
 export default function Chat({
   session, settings, tab, onTab, items, chatItems, streamText, turnMode,
   running, usage, chatUsage, agentCtx, chatCtx, servedModel,
-  canUndo, onUndo, onChangeFolder, railOpen, onToggleRail,
+  canUndo, onUndo, onChangeFolder, railOpen, onToggleRail, usageEstimated,
 }) {
   const scrollRef = useRef(null)
   const stickToBottom = useRef(true)
@@ -142,6 +145,7 @@ export default function Chat({
 
   const activeUsage = tab === 'chat' ? chatUsage : usage
   const tokens = activeUsage.input + activeUsage.output
+  const isEstimate = !!usageEstimated?.[tab]
   const showStream = streamText && turnMode === tab
   const showThinking = running && !streamText && turnMode === tab
   const list = tab === 'chat' ? chatItems : items
@@ -184,10 +188,13 @@ export default function Chat({
             )}
             <span>{session.model || 'no model'}</span>
           </span>
-          <ContextMeter used={ctxUsed} window={ctxWindow} live={running && turnMode === tab} />
+          <ContextMeter used={ctxUsed} window={ctxWindow} live={running && turnMode === tab} estimated={isEstimate} />
           {tokens > 0 && (
-            <span className="usage-badge" title={`${tab} total: ${activeUsage.input.toLocaleString()} in / ${activeUsage.output.toLocaleString()} out`}>
-              {tab} · {tokens.toLocaleString()} tok
+            <span className="usage-badge" title={
+              `${tab} total: ${activeUsage.input.toLocaleString()} in / ${activeUsage.output.toLocaleString()} out` +
+              (isEstimate ? '\nEstimated — this provider does not report token counts, so these are approximated from text length.' : '')
+            }>
+              {tab} · {isEstimate ? '~' : ''}{tokens.toLocaleString()} tok
             </span>
           )}
           {tab === 'agent' && canUndo && !railOpen && (
