@@ -1,6 +1,6 @@
 // OpenAI-compatible chat completions — works with OpenRouter, NVIDIA NIM,
 // Groq, LM Studio, OpenAI itself, and any server speaking the same protocol.
-import { streamLines, ensureOk } from './util.js'
+import { streamLines, ensureOk, parseToolArgs, requireStreamEnd } from './util.js'
 
 // GET {baseUrl}/models — supported by OpenRouter, NVIDIA NIM, Groq, LM Studio, OpenAI.
 export async function listModels(config) {
@@ -65,19 +65,30 @@ export async function* chat({ messages, tools, model, system, config, signal }) 
   const pending = new Map() // tool call index -> { id, name, argsText }
   let usage = null
   let served = null
+  let complete = false
+  let reason = null
   for await (const line of streamLines(res)) {
     if (!line.startsWith('data:')) continue
     const payload = line.slice(5).trim()
-    if (payload === '[DONE]') break
+    if (payload === '[DONE]') { complete = true; break }
+    if (!payload) continue
     let data
-    try { data = JSON.parse(payload) } catch { continue }
+    try { data = JSON.parse(payload) } catch { throw new Error('Invalid OpenAI-compatible stream frame. No pending tools were run.') }
     if (data.error) throw new Error(data.error.message || JSON.stringify(data.error))
     if (data.model && !served) {
       served = data.model
       yield { type: 'meta', model: served } // which model the server ACTUALLY used
     }
     if (data.usage) usage = { input: data.usage.prompt_tokens || 0, output: data.usage.completion_tokens || 0 }
-    const delta = data.choices?.[0]?.delta
+    const choice = data.choices?.[0]
+    if (choice?.finish_reason) {
+      reason = choice.finish_reason
+      complete = true
+      if (reason === 'length' || reason === 'content_filter') {
+        throw new Error(`Provider stopped the stream (${reason}). No pending tools were run.`)
+      }
+    }
+    const delta = choice?.delta
     if (!delta) continue
     if (delta.content) yield { type: 'text', text: delta.content }
     for (const tc of delta.tool_calls || []) {
@@ -90,14 +101,19 @@ export async function* chat({ messages, tools, model, system, config, signal }) 
     }
   }
 
+  requireStreamEnd(complete, 'OpenAI-compatible')
   if (pending.size) {
+    if (reason && !['tool_calls', 'function_call', 'stop'].includes(reason)) {
+      throw new Error(`Incomplete tool call (finish reason: ${reason}). No pending tools were run.`)
+    }
     const calls = [...pending.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([, s]) => {
-        let args = {}
-        try { args = s.argsText ? JSON.parse(s.argsText) : {} } catch {}
-        return { id: s.id, name: s.name, args }
+        return { id: s.id, name: s.name, args: parseToolArgs(s.argsText, s.name, tools) }
       })
+    if (new Set(calls.map((call) => call.id)).size !== calls.length) {
+      throw new Error('Duplicate tool call IDs. No pending tools were run.')
+    }
     yield { type: 'tool_calls', calls }
   }
   if (usage) yield { type: 'usage', ...usage }

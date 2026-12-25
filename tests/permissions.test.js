@@ -9,8 +9,12 @@ describe('permissionScope', () => {
     expect(permissionScope('run_command', { command: 'npm test' }, cwd)).toBe('npm test')
   })
   it('is the resolved lowercase path for file mutations', () => {
-    expect(permissionScope('write_file', { path: 'SRC\\App.js' }, cwd))
+    expect(permissionScope('write_file', { path: path.join('SRC', 'App.js') }, cwd))
       .toBe(path.join(cwd, 'src', 'app.js').toLowerCase())
+    if (process.platform === 'win32') {
+      expect(permissionScope('write_file', { path: 'SRC\\App.js' }, cwd))
+        .toBe(path.join(cwd, 'src', 'app.js').toLowerCase())
+    }
   })
   it('is * for other tools', () => {
     expect(permissionScope('read_file', { path: 'x' }, cwd)).toBe('*')

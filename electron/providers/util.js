@@ -34,3 +34,33 @@ export async function ensureOk(res) {
     throw new Error(`HTTP ${res.status} ${res.statusText}: ${body.slice(0, 600)}`)
   }
 }
+
+// Decode only complete JSON objects; never silently replace malformed tool arguments
+// with {} (a write with missing content could otherwise become an empty file).
+// A completed, argument-free call may omit its JSON only if the declared tool
+// permits that. String values, including whitespace and escapes, stay untouched.
+export function parseToolArgs(raw, name, tools) {
+  const schema = tools?.find((tool) => tool.name === name)?.parameters
+  if (typeof name !== 'string' || !name) throw new Error('Incomplete tool call: missing tool name.')
+  let args = raw
+  if (typeof raw === 'string') {
+    if (!raw.trim() && schema && !schema.required?.length) args = {}
+    else {
+      try { args = JSON.parse(raw) }
+      catch { throw new Error(`Invalid JSON arguments for tool "${name}". No pending tools were run.`) }
+    }
+  }
+  if (!args || typeof args !== 'object' || Array.isArray(args)) {
+    throw new Error(`Invalid arguments for tool "${name}": expected a JSON object. No pending tools were run.`)
+  }
+  for (const key of schema?.required || []) {
+    if (!Object.hasOwn(args, key) || args[key] == null) {
+      throw new Error(`Incomplete arguments for tool "${name}": missing "${key}". No pending tools were run.`)
+    }
+  }
+  return args
+}
+
+export function requireStreamEnd(complete, provider) {
+  if (!complete) throw new Error(`${provider} stream ended before completion. No pending tools were run. Retry the turn.`)
+}

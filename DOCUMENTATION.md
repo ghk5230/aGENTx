@@ -353,6 +353,30 @@ corrupted is set aside as `*.corrupt` rather than crashing the app.
 
 ## 8. Troubleshooting
 
+### Offline provider smoke test (Windows)
+
+Use a throwaway folder and an already installed tool-capable Ollama model; no model
+download or cloud API key is required for this check.
+
+1. Start Ollama, select the installed local model and Ask permissions in aGENTx,
+   and create a new session rooted in the throwaway folder. Turn Wi-Fi off.
+2. Create `fixture.txt` with a unique marker. Ask the agent to read that file and
+   repeat the marker. Check that it really shows a read tool call, not a guessed answer.
+3. Ask the agent to write a small Python file containing indentation and a final newline.
+   Confirm the file does not exist before approval; deny once, then try again and
+   approve. Verify the file contents, then restore the last turn from the timeline.
+4. Stop the local server during a fresh read request and check that the turn reports
+   an error without running pending tools. Restart the server before retrying.
+5. Optional: if Ollama 0.40.26 is installed, compare the same read-only prompt and
+   model using its experimental `ollama run -x <installed-model>` in the same test
+   folder, choosing Ask rather than automatic review or unrestricted permissions.
+   This isolates provider/model capability from the aGENTx adapter.
+
+The automated tests use synthetic responses, not an actual Windows model or installer.
+For a release, also run the Windows CI checks and manually test the packaged app,
+including launch, the sandboxed preload/IPC bridge, permissions and undo.
+
+
 | Symptom | Fix |
 |---|---|
 | "not reachable" next to Ollama in Settings | Start Ollama (`ollama serve` or the tray app) |
@@ -431,6 +455,13 @@ Keep newest entries on top. Every change to the app gets an entry here **and** i
 - No change to how the agent behaves; only how it looks and what it says.
 
 ### Unreleased — working towards v1.0
+- **Dependency and stream hardening (2026-12-25).** Electron 45.8.2, Vite 8.1.7
+  (Rolldown 1.1.8) and Axios 1.23.0 under wait-on; the development server binds
+  localhost. Incomplete or malformed provider streams now show an error rather
+  than passing partial tool calls to the agent. Tool arguments must be JSON objects
+  containing required keys, and code indentation, tabs, newlines and Unicode
+  are preserved. Added synthetic checks for local read-only tool round trips,
+  parallel tool calls, denied writes and checkpoints.
 - **Commands now run in the right shell for your OS.** aGENTx previously assumed Windows
   PowerShell. It now uses PowerShell 7 (`pwsh`) when installed and Windows PowerShell
   otherwise, and on macOS/Linux it uses your login shell (falling back to `/bin/bash`).
