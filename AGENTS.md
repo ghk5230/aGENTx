@@ -87,7 +87,9 @@ electron/
                      matchesAllowRule (scoped perms). Tools: read_file, write_file, edit_file,
                      list_dir, glob, grep, run_command (read_file/list_dir/glob/grep read-only).
   providers/
-    util.js          streamLines(res) NDJSON/SSE line splitter; ensureOk(res).
+    util.js          streamLines(res) NDJSON/SSE line splitter; ensureOk(res);
+                     parseToolArgs() strict JSON object/required-key validation,
+                     requireStreamEnd() rejects incomplete provider streams.
     ollama.js        chat() /api/chat NDJSON; listModels() /api/tags; pull() /api/pull.
     openai.js        chat() {baseUrl}/chat/completions SSE; accumulates tool-call arg
                      string fragments by index.
@@ -164,6 +166,9 @@ parsed **objects** internally; openai.js stringifies on the way out, parses on t
 { type: 'meta', model }                         // once: model id the SERVER says it used
 ```
 Throw on HTTP/stream errors (loop catches and emits chat error). Respect `signal`.
+Do not emit pending tool calls until the response is complete. Invalid JSON, missing required
+keys, malformed frames or explicit truncation are errors, not empty arguments. Preserve
+string whitespace and tool IDs exactly; permission checks remain in loop.js.
 
 ## IPC surface (preload -> main)
 
@@ -386,6 +391,18 @@ attachments.js (lazy-import heavy deps). Keep the 1MB/file cap and binary (\0) g
 ### Unreleased — v1.0 upgrade, Phase 0 (hardening & cross-platform)
 Plan of record: [docs/UPGRADE_PLAN.md](docs/UPGRADE_PLAN.md). Resume from the first
 unchecked milestone there.
+
+- **Dependency and stream hardening (2026-12-25)** — Electron 45.8.2, Vite 8.1.7
+  (Rolldown 1.1.8), and the wait-on Axios override 1.23.0; dev server explicitly
+  binds localhost. The providers share strict tool argument decoding in util.js:
+  JSON objects only, required keys present, exact string content preserved.
+  Completed streams are required (OpenAI-compatible finish_reason/[DONE], Ollama
+  done:true, Anthropic message_stop and closed blocks). Malformed data, incomplete
+  calls, output-limit stops and provider errors fail before the pending tool batch
+  can run. Synthetic provider and runTurn checks cover byte fidelity, parallel
+  ID pairing, local-only read-tool round trip, and writes gated by approval with
+  checkpoints; the Windows-only path assertions use native paths on POSIX without
+  removing their Windows coverage. See the manual offline smoke-test in DOCUMENTATION.md.
 - **0.1 Shell abstraction** — new `electron/agent/shell.js` (pure, injectable) ends the
   Windows-only assumption in run_command. getShell() prefers `pwsh` then `powershell.exe`
   on win32, `$SHELL` then `/bin/bash` elsewhere; the command is always the last argv entry

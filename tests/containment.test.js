@@ -15,7 +15,10 @@ describe('resolveSafe (workspace containment)', () => {
   })
 
   it('rejects relative escapes', () => {
-    expect(() => resolveSafe(base, '..\\..\\secrets.txt')).toThrow(/escapes the workspace/i)
+    expect(() => resolveSafe(base, path.join('..', '..', 'secrets.txt'))).toThrow(/escapes the workspace/i)
+    if (process.platform === 'win32') {
+      expect(() => resolveSafe(base, '..\\..\\secrets.txt')).toThrow(/escapes the workspace/i)
+    }
     expect(() => resolveSafe(base, '../outside.txt')).toThrow(/escapes the workspace/i)
     expect(() => resolveSafe(base, 'sub/../../outside.txt')).toThrow(/escapes the workspace/i)
   })

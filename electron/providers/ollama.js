@@ -1,4 +1,4 @@
-import { streamLines, ensureOk } from './util.js'
+import { streamLines, ensureOk, parseToolArgs, requireStreamEnd } from './util.js'
 
 const host = (config) => (config.host || 'http://localhost:11434').replace(/\/+$/, '')
 
@@ -39,9 +39,10 @@ export async function* chat({ messages, tools, model, system, config, signal }) 
 
   const calls = []
   let served = null
+  let complete = false
   for await (const line of streamLines(res)) {
     let data
-    try { data = JSON.parse(line) } catch { continue }
+    try { data = JSON.parse(line) } catch { throw new Error('Invalid Ollama stream frame. No pending tools were run.') }
     if (data.error) throw new Error(data.error)
     if (data.model && !served) {
       served = data.model
@@ -50,12 +51,17 @@ export async function* chat({ messages, tools, model, system, config, signal }) 
     const msg = data.message
     if (msg?.content) yield { type: 'text', text: msg.content }
     for (const c of msg?.tool_calls || []) {
-      let args = c.function?.arguments ?? {}
-      if (typeof args === 'string') { try { args = JSON.parse(args) } catch { args = {} } }
-      calls.push({ id: `call_${calls.length}_${Date.now()}`, name: c.function?.name, args })
+      const name = c.function?.name
+      const args = parseToolArgs(c.function?.arguments, name, tools)
+      calls.push({ id: `call_${calls.length}_${Date.now()}`, name, args })
     }
-    if (data.done) yield { type: 'usage', input: data.prompt_eval_count || 0, output: data.eval_count || 0 }
+    if (data.done === true) {
+      if (data.done_reason === 'length') throw new Error('Ollama reached its output limit. No pending tools were run.')
+      complete = true
+      yield { type: 'usage', input: data.prompt_eval_count || 0, output: data.eval_count || 0 }
+    }
   }
+  requireStreamEnd(complete, 'Ollama')
   if (calls.length) yield { type: 'tool_calls', calls }
 }
 
